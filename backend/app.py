@@ -9,7 +9,9 @@ from flask_cors import CORS
 if __package__:
     from .database.db import init_db
     from .routes.climate_routes import climate_bp
+    from .routes.geo import geo_bp
     from .routes.weather_routes import weather_bp
+    from .services.geo_service import GeoDataError
     from .services.security import (
         SlidingWindowRateLimiter,
         load_security_config,
@@ -21,7 +23,9 @@ else:
         sys.path.insert(0, str(BACKEND_DIR))
     from database.db import init_db
     from routes.climate_routes import climate_bp
+    from routes.geo import geo_bp
     from routes.weather_routes import weather_bp
+    from services.geo_service import GeoDataError
     from services.security import (
         SlidingWindowRateLimiter,
         load_security_config,
@@ -29,6 +33,18 @@ else:
     )
 
 logger = logging.getLogger(__name__)
+
+
+def handle_internal_error(error):
+    original = getattr(error, "original_exception", None) or error
+    logger.error("Unhandled error on %s", request.path, exc_info=original)
+
+    if not request.path.startswith("/api/"):
+        default_response = getattr(error, "get_response", None)
+        if default_response is not None:
+            return default_response()
+
+    return jsonify({"success": False, "error": "Internal server error."}), 500
 
 
 def create_app(test_config=None):
@@ -87,12 +103,16 @@ def create_app(test_config=None):
         return jsonify({"success": False, "error": "Bad request."}), 400
 
     @flask_app.errorhandler(404)
-    def handle_not_found(_error):
-        return jsonify({"success": False, "error": "Resource not found."}), 404
+    def handle_not_found(error):
+        if request.path.startswith("/api/"):
+            return jsonify({"success": False, "error": "Resource not found."}), 404
+        return error.get_response()
 
     @flask_app.errorhandler(405)
-    def handle_method_not_allowed(_error):
-        return jsonify({"success": False, "error": "Method not allowed."}), 405
+    def handle_method_not_allowed(error):
+        if request.path.startswith("/api/"):
+            return jsonify({"success": False, "error": "Method not allowed."}), 405
+        return error.get_response()
 
     @flask_app.errorhandler(413)
     def handle_payload_too_large(_error):
@@ -102,11 +122,16 @@ def create_app(test_config=None):
     def handle_rate_limit(_error):
         return jsonify({"success": False, "error": "Rate limit exceeded."}), 429
 
-    @flask_app.errorhandler(Exception)
-    def handle_unexpected_error(error):
-        logger.exception("Unhandled backend error: %s", error)
-        return jsonify({"success": False, "error": "Internal server error."}), 500
+    @flask_app.errorhandler(GeoDataError)
+    def handle_geo_data_error(error):
+        return jsonify({
+            "success": False,
+            "error": f"Geography reference data is unavailable: {error}",
+        }), 500
 
+    flask_app.register_error_handler(Exception, handle_internal_error)
+
+    flask_app.register_blueprint(geo_bp)
     flask_app.register_blueprint(weather_bp)
     flask_app.register_blueprint(climate_bp)
 
