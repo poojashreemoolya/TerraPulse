@@ -99,6 +99,28 @@ export default function MapLegend() {
               </div>
             </div>
 
+            <div className="mt-2.5 space-y-1 border-t border-slate-100 pt-2 text-[11px] text-slate-600">
+              <div className="text-[10px] font-semibold tracking-wide text-slate-500 uppercase">
+                Rainfall Forecast (Live)
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="inline-block h-3 w-3 rounded-full bg-emerald-500" />
+                <span>Light (&lt; 2 mm/h)</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="inline-block h-3 w-3 rounded-full bg-amber-500" />
+                <span>Moderate (2–10 mm/h)</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="inline-block h-3 w-3 rounded-full bg-orange-500" />
+                <span>Heavy (10–30 mm/h)</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="inline-block h-3 w-3 rounded-full bg-rose-600" />
+                <span>Extreme (&gt; 30 mm/h)</span>
+              </div>
+            </div>
+
             <div className="mt-2 flex items-center gap-1 rounded-md bg-amber-50 px-2 py-1 text-[10px] font-medium text-amber-800">
               <Info className="h-3 w-3 shrink-0" />
               <span>Markers show Stage 1 sample data</span>

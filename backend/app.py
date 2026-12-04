@@ -3,8 +3,8 @@ import os
 from flask import Flask, jsonify, request
 from flask_cors import CORS
 from routes.geo import geo_bp
+from routes.weather import weather_bp
 from services.geo_service import GeoDataError
-from services.weather_service import get_current_weather
 
 app = Flask(__name__)
 
@@ -13,6 +13,9 @@ CORS(app)
 
 # Geography / coverage endpoints
 app.register_blueprint(geo_bp)
+
+# Weather and live rainfall endpoints
+app.register_blueprint(weather_bp)
 
 
 # ---------------------------------------------------------------------------
@@ -72,30 +75,7 @@ def health():
         "status": "running",
         "message": "TerraPulse backend is running!"
     })
-@app.route("/api/weather", methods=["GET"])
-def weather():
-    try:
-        latitude = float(request.args.get("lat"))
-        longitude = float(request.args.get("lon"))
 
-        if not (-90 <= latitude <= 90):
-            return jsonify({"success": False, "error": "Invalid latitude"}), 400
-
-        if not (-180 <= longitude <= 180):
-            return jsonify({"success": False, "error": "Invalid longitude"}), 400
-
-        result = get_current_weather(latitude, longitude)
-
-        if not result["success"]:
-            return jsonify(result), 502
-
-        return jsonify(result), 200
-
-    except (TypeError, ValueError):
-        return jsonify({
-            "success": False,
-            "error": "Please provide valid lat and lon parameters."
-        }), 400
 
 if __name__ == "__main__":
     # Debug (reloader + interactive debugger) is opt-in, so a plain

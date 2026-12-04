@@ -46,6 +46,7 @@ function MapClickHandler({ onMapClick }) {
 
 export default function FloodMap({
   zones,
+  liveWeather = null,
   waterBodies = [],
   waterBodiesState,
   onRetryWaterBodies,
@@ -61,6 +62,24 @@ export default function FloodMap({
   onResetView,
   children,
 }) {
+  const selectedZone = zones.find((zone) => zone.id === selectedZoneId)
+  const rainfallPoint = inspectedPoint || (selectedZone
+    ? { lat: selectedZone.lat, lng: selectedZone.lng }
+    : null)
+  const hourlyForecast = liveWeather?.hourlyForecast || []
+  const maxHourlyPrecip = hourlyForecast.reduce(
+    (max, entry) => Math.max(max, Number(entry?.precipitationMm) || 0),
+    0
+  )
+  const rainfallColor =
+    maxHourlyPrecip >= 30
+      ? '#dc2626'
+      : maxHourlyPrecip >= 10
+        ? '#f97316'
+        : maxHourlyPrecip >= 2
+          ? '#f59e0b'
+          : '#10b981'
+
   return (
     <div className="relative h-full w-full overflow-hidden rounded-2xl border border-slate-200 bg-slate-100 shadow-sm">
       <MapContainer
@@ -297,6 +316,88 @@ export default function FloodMap({
               </Popup>
             </CircleMarker>
           </>
+        )}
+
+        {/* Live rainfall forecast layer (real Open-Meteo data, no demo values) */}
+        {layers.rainfall && liveWeather && rainfallPoint && (
+          <Pane name="rainfall-forecast-pane" style={{ zIndex: 450 }}>
+            <Circle
+              center={[rainfallPoint.lat, rainfallPoint.lng]}
+              radius={Math.max(600, maxHourlyPrecip * 120)}
+              pathOptions={{
+                color: rainfallColor,
+                weight: 2,
+                opacity: 0.85,
+                fillColor: rainfallColor,
+                fillOpacity: 0.18,
+                dashArray: '6 4',
+              }}
+            >
+              <Popup>
+                <div className="min-w-52 space-y-1.5 text-slate-800">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[10px] font-semibold tracking-wide text-sky-700 uppercase">
+                      Live Rainfall Forecast
+                    </span>
+                    <span
+                      className="rounded-full px-2 py-0.5 text-[10px] font-bold text-white"
+                      style={{ backgroundColor: rainfallColor }}
+                    >
+                      {maxHourlyPrecip.toFixed(1)} mm/h peak
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-slate-500">
+                    Source: {liveWeather.source?.provider || 'Open-Meteo'}
+                    {liveWeather.updatedAt ? ` · Updated ${new Date(liveWeather.updatedAt).toLocaleTimeString()}` : ''}
+                  </p>
+                  <div className="grid grid-cols-2 gap-1.5 rounded-lg bg-slate-50 p-2 text-[11px]">
+                    <div>
+                      <div className="text-slate-400">Last 1 h</div>
+                      <div className="font-semibold text-slate-800">
+                        {liveWeather.rainfall?.last1hMm ?? '--'} {liveWeather.rainfall?.unit || 'mm'}
+                      </div>
+                    </div>
+                    <div>
+                      <div className="text-slate-400">Last 24 h</div>
+                      <div className="font-semibold text-slate-800">
+                        {liveWeather.rainfall?.last24hMm ?? '--'} {liveWeather.rainfall?.unit || 'mm'}
+                      </div>
+                    </div>
+                  </div>
+                  {hourlyForecast.length > 0 && (
+                    <div className="space-y-0.5">
+                      <div className="text-[10px] font-semibold tracking-wide text-slate-500 uppercase">
+                        Next 6 hours
+                      </div>
+                      <ul className="space-y-0.5 text-[11px]">
+                        {hourlyForecast.slice(0, 6).map((entry) => (
+                          <li key={entry.time} className="flex justify-between gap-2">
+                            <span className="text-slate-600">
+                              {entry.time ? entry.time.slice(11, 16) : '--'}
+                            </span>
+                            <span className="font-medium text-slate-800">
+                              {(entry.precipitationMm ?? 0).toFixed(1)} mm
+                              {entry.probabilityPct != null ? ` · ${Math.round(entry.probabilityPct)}%` : ''}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                </div>
+              </Popup>
+            </Circle>
+            <CircleMarker
+              center={[rainfallPoint.lat, rainfallPoint.lng]}
+              radius={7}
+              pathOptions={{
+                color: '#ffffff',
+                weight: 2,
+                fillColor: rainfallColor,
+                fillOpacity: 0.95,
+              }}
+            />
+          </Pane>
         )}
 
         {/* Extension point for other team modules (Heat layers, Community Reports) */}

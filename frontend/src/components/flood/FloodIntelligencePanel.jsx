@@ -308,13 +308,13 @@ export default function FloodIntelligencePanel({
               <div>
                 <div className="text-[11px] text-emerald-700">Current Rain</div>
                 <div className="text-sm font-bold text-slate-900">
-                  {currentRain ?? 0} {rainUnit}
+                  {currentRain ?? '--'} {rainUnit}
                 </div>
               </div>
               <div>
                 <div className="text-[11px] text-emerald-700">Precipitation</div>
                 <div className="text-sm font-bold text-slate-900">
-                  {currentPrecip ?? 0} {rainUnit}
+                  {currentPrecip ?? '--'} {rainUnit}
                 </div>
               </div>
               <div>
@@ -330,6 +330,136 @@ export default function FloodIntelligencePanel({
             <p className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-[11px] text-slate-500">
               {weatherError}
             </p>
+          )}
+
+          {/* Live rainfall accumulation and forecast (real backend data) */}
+          {liveWeather && (
+            <div className="space-y-2.5">
+              <div className="rounded-xl border border-emerald-200 bg-emerald-50/40 p-3 space-y-2">
+                <div className="flex items-center justify-between gap-2 text-[11px]">
+                  <span className="font-semibold text-emerald-800">
+                    Live rainfall (Open-Meteo)
+                  </span>
+                  <span className="text-emerald-700">
+                    {liveWeather.source?.provider || 'Open-Meteo'}
+                    {liveWeather.updatedAt
+                      ? ` · ${new Date(liveWeather.updatedAt).toLocaleTimeString()}`
+                      : ''}
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <div className="text-[11px] text-emerald-700">Last 1 hour</div>
+                    <div className="text-sm font-bold text-slate-900">
+                      {liveWeather.rainfall?.last1hMm ?? '--'}{' '}
+                      {liveWeather.rainfall?.unit || 'mm'}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-[11px] text-emerald-700">Last 24 hours</div>
+                    <div className="text-sm font-bold text-slate-900">
+                      {liveWeather.rainfall?.last24hMm ?? '--'}{' '}
+                      {liveWeather.rainfall?.unit || 'mm'}
+                    </div>
+                  </div>
+                </div>
+
+                {liveWeather.rainfall?.observedAt && (
+                  <p className="text-[10px] leading-snug text-slate-500">
+                    Observed: {liveWeather.rainfall.observedAt}
+                    {liveWeather.rainfall?.basis
+                      ? ` — ${liveWeather.rainfall.basis}`
+                      : ''}
+                  </p>
+                )}
+              </div>
+
+              {Array.isArray(liveWeather.hourlyForecast) &&
+                liveWeather.hourlyForecast.length > 0 && (
+                  <div className="rounded-xl border border-slate-200 p-3">
+                    <div className="mb-2 flex items-center justify-between text-[11px]">
+                      <span className="font-semibold text-slate-700">
+                        24-hour rainfall forecast
+                      </span>
+                      <span className="text-slate-400">mm per hour</span>
+                    </div>
+                    <div className="flex h-24 items-end gap-0.5 overflow-x-auto pb-1">
+                      {(() => {
+                        const slice = liveWeather.hourlyForecast.slice(0, 24)
+                        const maxPrecip = slice.reduce(
+                          (max, entry) =>
+                            Math.max(max, Number(entry?.precipitationMm) || 0),
+                          0
+                        )
+                        return slice.map((entry, index) => {
+                          const precip = Number(entry?.precipitationMm) || 0
+                          const height =
+                            maxPrecip > 0 ? Math.max(4, (precip / maxPrecip) * 100) : 4
+                          const color =
+                            precip >= 30
+                              ? '#dc2626'
+                              : precip >= 10
+                                ? '#f97316'
+                                : precip >= 2
+                                  ? '#f59e0b'
+                                  : '#10b981'
+                          return (
+                            <div
+                              key={entry.time || index}
+                              className="group relative flex-1 min-w-[6px]"
+                              title={`${entry.time ? entry.time.slice(11, 16) : '--'}: ${precip.toFixed(1)} mm${
+                                entry.probabilityPct != null
+                                  ? ` (${Math.round(entry.probabilityPct)}% chance)`
+                                  : ''
+                              }`}
+                            >
+                              <div
+                                className="w-full rounded-t-sm"
+                                style={{ height: `${height}%`, backgroundColor: color }}
+                              />
+                            </div>
+                          )
+                        })
+                      })()}
+                    </div>
+                    <div className="mt-1 flex justify-between text-[9px] text-slate-400">
+                      <span>
+                        {liveWeather.hourlyForecast[0]?.time?.slice(11, 16) || '--'}
+                      </span>
+                      <span>
+                        {liveWeather.hourlyForecast[
+                          Math.min(23, liveWeather.hourlyForecast.length - 1)
+                        ]?.time?.slice(11, 16) || '--'}
+                      </span>
+                    </div>
+                  </div>
+                )}
+
+              {Array.isArray(liveWeather.dailyForecast) &&
+                liveWeather.dailyForecast.length > 0 && (
+                  <div className="grid grid-cols-3 gap-2">
+                    {liveWeather.dailyForecast.slice(0, 3).map((day) => (
+                      <div
+                        key={day.date}
+                        className="rounded-xl border border-slate-200 p-2.5 text-center"
+                      >
+                        <div className="text-[10px] font-semibold text-slate-500">
+                          {day.date ? day.date.slice(5) : '--'}
+                        </div>
+                        <div className="mt-1 text-sm font-bold text-slate-900">
+                          {(Number(day.totalMm) || 0).toFixed(1)} mm
+                        </div>
+                        <div className="text-[10px] text-slate-500">
+                          {day.probabilityMaxPct != null
+                            ? `${Math.round(day.probabilityMaxPct)}% chance`
+                            : '—'}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+            </div>
           )}
 
           {/* Sample rainfall & drainage metrics */}
