@@ -1,4 +1,11 @@
-export function PageContainer({ eyebrow, title, description, actions, children }) {
+export function PageContainer({
+  eyebrow,
+  title,
+  description,
+  actions,
+  headingLevel: Heading = 'h1',
+  children,
+}) {
   return (
     <div className="mx-auto flex w-full max-w-7xl flex-col gap-8 px-4 py-8 sm:px-6 sm:py-10 lg:px-8">
       <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
@@ -6,9 +13,9 @@ export function PageContainer({ eyebrow, title, description, actions, children }
           {eyebrow && (
             <p className="text-sm font-medium uppercase tracking-wider text-primary">{eyebrow}</p>
           )}
-          <h1 className="font-display text-3xl font-semibold tracking-tight text-foreground text-balance sm:text-4xl">
+          <Heading className="font-display text-3xl font-semibold tracking-tight text-foreground text-balance sm:text-4xl">
             {title}
-          </h1>
+          </Heading>
           {description && (
             <p className="text-base text-muted-foreground text-pretty">{description}</p>
           )}

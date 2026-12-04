@@ -1,4 +1,5 @@
 import { ArrowRight } from 'lucide-react'
+import { HeroSection, OVERVIEW_SECTION_ID } from '../components/home/HeroSection'
 import { Card, PageContainer } from '../components/layout/PageContainer'
 import { StatusBadge } from '../components/ui/StatusBadge'
 import { NAV_ITEMS, routeHref } from '../navigation'
@@ -10,10 +11,22 @@ export function DashboardPage() {
   const overview = MODULES.dashboard
 
   return (
+    <>
+      <HeroSection />
+      <div id={OVERVIEW_SECTION_ID} tabIndex={-1} className="scroll-mt-20 outline-none">
+        <OverviewContent overview={overview} />
+      </div>
+    </>
+  )
+}
+
+function OverviewContent({ overview }) {
+  return (
     <PageContainer
       eyebrow={overview.eyebrow}
       title={overview.title}
       description={overview.description}
+      headingLevel="h2"
     >
       <div className="grid gap-6 md:grid-cols-3">
         {MODULE_IDS.map((id) => {
