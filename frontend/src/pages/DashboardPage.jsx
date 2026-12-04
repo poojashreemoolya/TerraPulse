@@ -31,7 +31,7 @@ export function DashboardPage() {
                   <Icon className="size-5" aria-hidden="true" />
                 </span>
                 <StatusBadge tone={live ? 'success' : 'warning'}>
-                  {live ? 'API live' : 'API planned'}
+                  {live ? 'API implemented' : 'API planned'}
                 </StatusBadge>
               </div>
               <div className="flex flex-col gap-1">

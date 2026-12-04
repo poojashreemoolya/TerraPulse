@@ -14,21 +14,30 @@ export const MODULES = {
     title: 'Flood Intelligence',
     description:
       'Flood readiness and waterlogging risk for neighbourhoods, scored on the shared 0–100 risk scale.',
-    endpoints: [{ path: 'Flood risk assessment API', status: 'planned' }],
+    endpoints: [
+      { path: 'GET /api/weather', status: 'implemented' },
+      { path: 'OpenStreetMap Overpass (water bodies)', status: 'external' },
+    ],
   },
   dashboard: {
     eyebrow: 'Overview',
     title: 'Climate risk dashboard',
     description:
       'A unified view of heat, flood and community signals across TerraPulse modules.',
-    endpoints: [{ path: 'GET /api/health', status: 'implemented' }],
+    endpoints: [
+      { path: 'GET /api/health', status: 'implemented' },
+      { path: 'GET /api/dashboard', status: 'implemented' },
+    ],
   },
   reports: {
     eyebrow: 'Community module',
     title: 'Community Reports',
     description:
       'Residents report heat, waterlogging and flood conditions that move through review to verification.',
-    endpoints: [{ path: 'Community reports API', status: 'planned' }],
+    endpoints: [
+      { path: 'GET /api/reports', status: 'implemented' },
+      { path: 'POST /api/reports', status: 'implemented' },
+    ],
   },
 }
 

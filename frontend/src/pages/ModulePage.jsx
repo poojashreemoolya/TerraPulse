@@ -3,6 +3,12 @@ import { StatusBadge } from '../components/ui/StatusBadge'
 import { NAV_ITEMS } from '../navigation'
 import { MODULES } from '../modules'
 
+const ENDPOINT_STATUS = {
+  implemented: { tone: 'success', label: 'Implemented' },
+  external: { tone: 'primary', label: 'External' },
+  planned: { tone: 'warning', label: 'Planned' },
+}
+
 export function EndpointList({ endpoints }) {
   return (
     <ul className="flex flex-col divide-y divide-border rounded-xl border border-border bg-background">
@@ -12,8 +18,8 @@ export function EndpointList({ endpoints }) {
           className="flex flex-wrap items-center justify-between gap-3 px-4 py-3"
         >
           <code className="font-mono text-sm text-foreground">{endpoint.path}</code>
-          <StatusBadge tone={endpoint.status === 'implemented' ? 'success' : 'warning'}>
-            {endpoint.status === 'implemented' ? 'Available' : 'Planned'}
+          <StatusBadge tone={ENDPOINT_STATUS[endpoint.status].tone}>
+            {ENDPOINT_STATUS[endpoint.status].label}
           </StatusBadge>
         </li>
       ))}
@@ -40,7 +46,7 @@ export function ModulePage({ moduleId }) {
               </h2>
               <p className="text-sm text-muted-foreground text-pretty">
                 {ready
-                  ? 'Backend endpoints for this module are live. Module views mount here inside the shared TerraPulse layout.'
+                  ? 'Backend routes for this module are implemented in the Flask API. Module views mount here inside the shared TerraPulse layout.'
                   : 'The backend contract for this module is defined but not yet implemented. Views will appear here once the API is live.'}
               </p>
             </div>
@@ -48,6 +54,11 @@ export function ModulePage({ moduleId }) {
         </Card>
         <Card title="Data sources" description="Backend endpoints this module relies on.">
           <EndpointList endpoints={module.endpoints} />
+          <p className="text-xs leading-relaxed text-muted-foreground text-pretty">
+            Implemented means the route exists in the Flask backend. If the header shows API
+            offline in the cloud preview, the backend is likely not deployed or not reachable
+            from that environment. It does not mean these routes are missing.
+          </p>
         </Card>
       </div>
     </PageContainer>
