@@ -1,53 +1,123 @@
-from flask import Flask, jsonify, request
+import logging
+import os
+from pathlib import Path
+import sys
+
+from flask import Flask, g, jsonify, request
 from flask_cors import CORS
-from services.weather_service import get_current_weather
 
-app = Flask(__name__)
+if __package__:
+    from .database.db import init_db
+    from .routes.climate_routes import climate_bp
+    from .routes.weather_routes import weather_bp
+    from .services.security import (
+        SlidingWindowRateLimiter,
+        load_security_config,
+        rate_limit,
+    )
+else:
+    BACKEND_DIR = Path(__file__).resolve().parent
+    if str(BACKEND_DIR) not in sys.path:
+        sys.path.insert(0, str(BACKEND_DIR))
+    from database.db import init_db
+    from routes.climate_routes import climate_bp
+    from routes.weather_routes import weather_bp
+    from services.security import (
+        SlidingWindowRateLimiter,
+        load_security_config,
+        rate_limit,
+    )
 
-# Allow communication from the React frontend
-CORS(app)
+logger = logging.getLogger(__name__)
 
 
-@app.route("/")
-def home():
-    return jsonify({
-        "project": "TerraPulse",
-        "message": "Hyperlocal Climate Risk Intelligence Platform",
-        "status": "running"
-    })
+def create_app(test_config=None):
+    flask_app = Flask(__name__)
+    flask_app.config.update(load_security_config())
 
+    if test_config:
+        flask_app.config.update(test_config)
 
-@app.route("/api/health", methods=["GET"])
-def health():
-    return jsonify({
-        "success": True,
-        "status": "running",
-        "message": "TerraPulse backend is running!"
-    })
-@app.route("/api/weather", methods=["GET"])
-def weather():
-    try:
-        latitude = float(request.args.get("lat"))
-        longitude = float(request.args.get("lon"))
+    if flask_app.config.get("INIT_DB", True):
+        init_db(db_path=flask_app.config.get("DATABASE"))
 
-        if not (-90 <= latitude <= 90):
-            return jsonify({"success": False, "error": "Invalid latitude"}), 400
+    flask_app.extensions["rate_limiter"] = SlidingWindowRateLimiter()
 
-        if not (-180 <= longitude <= 180):
-            return jsonify({"success": False, "error": "Invalid longitude"}), 400
+    # Restrict cross-origin access to configured frontend origins
+    CORS(
+        flask_app,
+        resources={r"/*": {"origins": flask_app.config.get("CORS_ORIGINS", [])}},
+    )
 
-        result = get_current_weather(latitude, longitude)
+    @flask_app.after_request
+    def apply_security_headers(response):
+        for header, value in getattr(g, "rate_limit_headers", {}).items():
+            response.headers.setdefault(header, value)
 
-        if not result["success"]:
-            return jsonify(result), 502
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        response.headers.setdefault("X-Frame-Options", "DENY")
+        response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+        if request.is_secure or flask_app.config.get("APP_ENV") == "production":
+            response.headers.setdefault(
+                "Strict-Transport-Security",
+                "max-age=31536000; includeSubDomains",
+            )
+        return response
 
-        return jsonify(result), 200
-
-    except (TypeError, ValueError):
+    @flask_app.route("/")
+    @rate_limit(scope="public")
+    def home():
         return jsonify({
-            "success": False,
-            "error": "Please provide valid lat and lon parameters."
-        }), 400
+            "project": "TerraPulse",
+            "message": "Hyperlocal Climate Risk Intelligence Platform",
+            "status": "running"
+        })
+
+    @flask_app.route("/api/health", methods=["GET"])
+    @rate_limit(scope="public")
+    def health():
+        return jsonify({
+            "success": True,
+            "status": "running",
+            "message": "TerraPulse backend is running!"
+        })
+
+    @flask_app.errorhandler(400)
+    def handle_bad_request(_error):
+        return jsonify({"success": False, "error": "Bad request."}), 400
+
+    @flask_app.errorhandler(404)
+    def handle_not_found(_error):
+        return jsonify({"success": False, "error": "Resource not found."}), 404
+
+    @flask_app.errorhandler(405)
+    def handle_method_not_allowed(_error):
+        return jsonify({"success": False, "error": "Method not allowed."}), 405
+
+    @flask_app.errorhandler(413)
+    def handle_payload_too_large(_error):
+        return jsonify({"success": False, "error": "Request payload too large."}), 413
+
+    @flask_app.errorhandler(429)
+    def handle_rate_limit(_error):
+        return jsonify({"success": False, "error": "Rate limit exceeded."}), 429
+
+    @flask_app.errorhandler(Exception)
+    def handle_unexpected_error(error):
+        logger.exception("Unhandled backend error: %s", error)
+        return jsonify({"success": False, "error": "Internal server error."}), 500
+
+    flask_app.register_blueprint(weather_bp)
+    flask_app.register_blueprint(climate_bp)
+
+    return flask_app
+
+
+app = create_app()
 
 if __name__ == "__main__":
-    app.run(debug=True, port=5000)
+    is_debug = (
+        os.environ.get("FLASK_DEBUG", "true").lower() == "true"
+        and app.config.get("APP_ENV") != "production"
+    )
+    app.run(debug=is_debug, port=5000)

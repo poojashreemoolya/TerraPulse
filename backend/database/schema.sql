@@ -54,3 +54,15 @@ CREATE TABLE IF NOT EXISTS alerts (
     expires_at DATETIME,
     FOREIGN KEY (location_id) REFERENCES locations(id)
 );
+
+CREATE INDEX IF NOT EXISTS idx_risk_assessments_location_assessed
+    ON risk_assessments(location_id, assessed_at);
+
+CREATE INDEX IF NOT EXISTS idx_community_reports_location_created
+    ON community_reports(location_id, created_at);
+
+CREATE INDEX IF NOT EXISTS idx_community_reports_verification
+    ON community_reports(verification_status);
+
+CREATE INDEX IF NOT EXISTS idx_alerts_location_expiry
+    ON alerts(location_id, expires_at);
