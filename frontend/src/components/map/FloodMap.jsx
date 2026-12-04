@@ -2,13 +2,20 @@ import { useEffect } from 'react'
 import {
   MapContainer,
   TileLayer,
+  Pane,
+  Polyline,
+  Polygon,
   Circle,
   CircleMarker,
   Popup,
   useMap,
   useMapEvents,
 } from 'react-leaflet'
-import { DEFAULT_MAP_CENTER, SEVERITY_CONFIG } from '../../data/floodSampleData'
+import {
+  DEFAULT_MAP_CENTER,
+  SEVERITY_CONFIG,
+  WATER_BODY_STYLES,
+} from '../../data/floodSampleData'
 import MapControls from './MapControls'
 import MapLegend from './MapLegend'
 
@@ -39,6 +46,9 @@ function MapClickHandler({ onMapClick }) {
 
 export default function FloodMap({
   zones,
+  waterBodies = [],
+  waterBodiesState,
+  onRetryWaterBodies,
   selectedZoneId,
   inspectedPoint,
   userLocation,
@@ -67,6 +77,70 @@ export default function FloodMap({
 
         <MapViewUpdater focusTarget={focusTarget} />
         <MapClickHandler onMapClick={onInspectPoint} />
+
+        {/* OpenStreetMap water bodies layer (rendered below flood markers) */}
+        {layers.waterBodies && waterBodies.length > 0 && (
+          <Pane name="water-bodies-pane" style={{ zIndex: 350 }}>
+            {waterBodies.map((feature) => {
+              const style =
+                WATER_BODY_STYLES[feature.category] || WATER_BODY_STYLES.lake
+
+              const popupContent = (
+                <Popup>
+                  <div className="min-w-44 space-y-1 text-slate-800">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[10px] font-semibold tracking-wide text-sky-700 uppercase">
+                        OpenStreetMap
+                      </span>
+                      <span className="rounded-full bg-sky-50 px-2 py-0.5 text-[10px] font-semibold text-sky-800 ring-1 ring-sky-200">
+                        {feature.typeLabel}
+                      </span>
+                    </div>
+                    <h3 className="text-sm font-semibold leading-tight text-slate-900">
+                      {feature.name}
+                    </h3>
+                    <p className="text-[11px] text-slate-500">
+                      Tag: <span className="font-mono">{feature.osmTag}</span> (
+                      {feature.osmId})
+                    </p>
+                  </div>
+                </Popup>
+              )
+
+              if (feature.geometryType === 'polygon') {
+                return (
+                  <Polygon
+                    key={feature.id}
+                    positions={feature.positions}
+                    pathOptions={{
+                      color: style.color,
+                      weight: style.weight,
+                      opacity: style.opacity,
+                      fillColor: style.fillColor,
+                      fillOpacity: style.fillOpacity,
+                    }}
+                  >
+                    {popupContent}
+                  </Polygon>
+                )
+              }
+
+              return (
+                <Polyline
+                  key={feature.id}
+                  positions={feature.positions}
+                  pathOptions={{
+                    color: style.color,
+                    weight: style.weight,
+                    opacity: style.opacity,
+                  }}
+                >
+                  {popupContent}
+                </Polyline>
+              )
+            })}
+          </Pane>
+        )}
 
         {/* Sample flood-risk zones and markers around Mangaluru */}
         {zones.map((zone) => {
@@ -233,6 +307,8 @@ export default function FloodMap({
           onToggleLayer={onToggleLayer}
           onUserLocated={onUserLocated}
           onResetView={onResetView}
+          waterBodiesState={waterBodiesState}
+          onRetryWaterBodies={onRetryWaterBodies}
         />
         <MapLegend />
       </MapContainer>

@@ -48,7 +48,51 @@ export const DEFAULT_MAP_LAYERS = {
   floodMarkers: true,
   riskZones: true,
   waterloggingHotspots: true,
+  waterBodies: false,
   userLocation: true,
+}
+
+export const WATER_BODY_STYLES = {
+  river: {
+    label: 'River',
+    color: '#0284c7',
+    fillColor: '#38bdf8',
+    weight: 3.5,
+    opacity: 0.88,
+    fillOpacity: 0.35,
+  },
+  coastline: {
+    label: 'Coastline / Arabian Sea',
+    color: '#0f766e',
+    fillColor: '#14b8a6',
+    weight: 3,
+    opacity: 0.9,
+    fillOpacity: 0.25,
+  },
+  estuary: {
+    label: 'Estuary / Bay',
+    color: '#0369a1',
+    fillColor: '#0ea5e9',
+    weight: 2.5,
+    opacity: 0.85,
+    fillOpacity: 0.38,
+  },
+  lake: {
+    label: 'Lake / Water Body',
+    color: '#0284c7',
+    fillColor: '#38bdf8',
+    weight: 2,
+    opacity: 0.85,
+    fillOpacity: 0.42,
+  },
+  stream: {
+    label: 'Stream / Canal',
+    color: '#38bdf8',
+    fillColor: '#7dd3fc',
+    weight: 2,
+    opacity: 0.8,
+    fillOpacity: 0.3,
+  },
 }
 
 /**

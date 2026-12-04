@@ -8,6 +8,7 @@ import {
   SAMPLE_FLOOD_ZONES,
 } from './data/floodSampleData'
 import { fetchLiveWeather } from './services/weatherApi'
+import { fetchMangaluruWaterBodies } from './services/waterBodiesApi'
 
 function findNearestZone(lat, lng, zones) {
   if (!zones.length) return null
@@ -32,9 +33,19 @@ export default function App() {
   const [layers, setLayers] = useState(DEFAULT_MAP_LAYERS)
 
   const [liveWeather, setLiveWeather] = useState(null)
-  const [weatherLoading, setWeatherLoading] = useState(false)
+  const [weatherLoading, setWeatherLoading] = useState(true)
   const [weatherError, setWeatherError] = useState(null)
   const weatherAbortRef = useRef(null)
+
+  const [waterBodies, setWaterBodies] = useState([])
+  const [waterBodiesState, setWaterBodiesState] = useState({
+    loading: false,
+    error: null,
+    fromCache: false,
+    loaded: false,
+    count: 0,
+  })
+  const waterBodiesAbortRef = useRef(null)
 
   const loadWeather = useCallback(async (lat, lng) => {
     weatherAbortRef.current?.abort()
@@ -57,6 +68,41 @@ export default function App() {
     }
   }, [])
 
+  const loadWaterBodies = useCallback(async ({ forceRefresh = false } = {}) => {
+    waterBodiesAbortRef.current?.abort()
+    const controller = new AbortController()
+    waterBodiesAbortRef.current = controller
+
+    setWaterBodiesState((prev) => ({
+      ...prev,
+      loading: true,
+      error: null,
+    }))
+
+    const result = await fetchMangaluruWaterBodies({
+      signal: controller.signal,
+      forceRefresh,
+    })
+    if (result.aborted) return
+
+    if (result.success) {
+      setWaterBodies(result.features)
+      setWaterBodiesState({
+        loading: false,
+        error: null,
+        fromCache: Boolean(result.fromCache),
+        loaded: true,
+        count: result.features.length,
+      })
+    } else {
+      setWaterBodiesState((prev) => ({
+        ...prev,
+        loading: false,
+        error: result.error || 'Failed to load water bodies.',
+      }))
+    }
+  }, [])
+
   useEffect(() => {
     const controller = new AbortController()
     weatherAbortRef.current = controller
@@ -67,6 +113,7 @@ export default function App() {
       controller.signal
     ).then((result) => {
       if (result.aborted) return
+      setWeatherLoading(false)
       if (result.success) {
         setLiveWeather(result)
         setWeatherError(null)
@@ -76,15 +123,41 @@ export default function App() {
       }
     })
 
-    return () => controller.abort()
+    return () => {
+      controller.abort()
+      waterBodiesAbortRef.current?.abort()
+    }
   }, [])
 
-  const handleToggleLayer = useCallback((layerKey) => {
-    setLayers((prev) => ({
-      ...prev,
-      [layerKey]: !prev[layerKey],
-    }))
-  }, [])
+  const handleToggleLayer = useCallback(
+    (layerKey) => {
+      const nextEnabled = !layers[layerKey]
+
+      setLayers((prev) => ({
+        ...prev,
+        [layerKey]: nextEnabled,
+      }))
+
+      if (layerKey === 'waterBodies') {
+        if (nextEnabled) {
+          if (!waterBodiesState.loaded && !waterBodiesState.loading) {
+            loadWaterBodies()
+          }
+        } else if (waterBodiesState.loading) {
+          waterBodiesAbortRef.current?.abort()
+          setWaterBodiesState((prev) => ({
+            ...prev,
+            loading: false,
+          }))
+        }
+      }
+    },
+    [layers, loadWaterBodies, waterBodiesState.loaded, waterBodiesState.loading]
+  )
+
+  const handleRetryWaterBodies = useCallback(() => {
+    loadWaterBodies({ forceRefresh: true })
+  }, [loadWaterBodies])
 
   const handleSelectZone = useCallback(
     (zone) => {
@@ -179,6 +252,9 @@ export default function App() {
         >
           <FloodMap
             zones={SAMPLE_FLOOD_ZONES}
+            waterBodies={waterBodies}
+            waterBodiesState={waterBodiesState}
+            onRetryWaterBodies={handleRetryWaterBodies}
             selectedZoneId={selectedZone?.id}
             inspectedPoint={inspectedPoint}
             userLocation={userLocation}

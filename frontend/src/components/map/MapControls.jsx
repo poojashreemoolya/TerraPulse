@@ -29,6 +29,11 @@ const LAYER_ITEMS = [
     hint: 'High-pooling junctions',
   },
   {
+    key: 'waterBodies',
+    label: 'Water Bodies (OSM)',
+    hint: 'Rivers, coastline & lakes',
+  },
+  {
     key: 'userLocation',
     label: 'My Location Pin',
     hint: 'Browser GPS marker',
@@ -40,6 +45,8 @@ export default function MapControls({
   onToggleLayer,
   onUserLocated,
   onResetView,
+  waterBodiesState,
+  onRetryWaterBodies,
 }) {
   const map = useMap()
   const containerRef = useRef(null)
@@ -112,7 +119,8 @@ export default function MapControls({
   return (
     <div
       ref={containerRef}
-      className="leaflet-top leaflet-right pointer-events-auto z-[1000] m-3 flex flex-col items-end gap-2"
+      style={{ pointerEvents: 'auto' }}
+      className="pointer-events-auto absolute top-3 right-3 z-[1000] flex flex-col items-end gap-2"
     >
       {/* Primary zoom & locate control stack */}
       <div className="flex flex-col overflow-hidden rounded-xl border border-slate-200/90 bg-white/95 shadow-lg backdrop-blur-sm">
@@ -191,7 +199,7 @@ export default function MapControls({
         </button>
 
         {layersOpen && (
-          <div className="mt-2 w-60 rounded-xl border border-slate-200/90 bg-white/95 p-3 shadow-xl backdrop-blur-md">
+          <div className="absolute top-0 right-full mr-2 max-h-64 w-60 overflow-y-auto rounded-xl border border-slate-200/90 bg-white/95 p-3 shadow-xl backdrop-blur-md">
             <div className="mb-2 flex items-center justify-between border-b border-slate-100 pb-2">
               <span className="text-xs font-semibold tracking-wide text-slate-800 uppercase">
                 Map Layers
@@ -207,28 +215,81 @@ export default function MapControls({
             </div>
             <div className="space-y-2">
               {LAYER_ITEMS.map((item) => (
-                <label
+                <div
                   key={item.key}
-                  className="flex cursor-pointer items-start gap-2.5 rounded-lg p-1.5 transition hover:bg-slate-50"
+                  className="rounded-lg p-1.5 transition hover:bg-slate-50"
                 >
-                  <input
-                    type="checkbox"
-                    checked={Boolean(layers[item.key])}
-                    onChange={() => onToggleLayer(item.key)}
-                    className="mt-0.5 h-3.5 w-3.5 rounded border-slate-300 text-sky-600 focus:ring-sky-500"
-                  />
-                  <div className="leading-tight">
-                    <div className="text-xs font-medium text-slate-800">
-                      {item.label}
+                  <label className="flex cursor-pointer items-start gap-2.5">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(layers[item.key])}
+                      onChange={() => onToggleLayer(item.key)}
+                      className="mt-0.5 h-3.5 w-3.5 rounded border-slate-300 text-sky-600 focus:ring-sky-500"
+                    />
+                    <div className="leading-tight">
+                      <div className="text-xs font-medium text-slate-800">
+                        {item.label}
+                      </div>
+                      <div className="text-[11px] text-slate-500">
+                        {item.hint}
+                      </div>
                     </div>
-                    <div className="text-[11px] text-slate-500">{item.hint}</div>
-                  </div>
-                </label>
+                  </label>
+                  {item.key === 'waterBodies' && layers.waterBodies && (
+                    <div className="mt-1 pl-6 text-[10px]">
+                      {waterBodiesState?.loading ? (
+                        <span className="inline-flex items-center gap-1 text-sky-700">
+                          <Loader2 className="h-2.5 w-2.5 animate-spin" />
+                          Loading OpenStreetMap data...
+                        </span>
+                      ) : waterBodiesState?.error ? (
+                        <span className="text-rose-600">
+                          Load failed —{' '}
+                          <button
+                            type="button"
+                            onClick={() => onRetryWaterBodies?.()}
+                            className="font-semibold underline hover:text-rose-800"
+                          >
+                            Retry
+                          </button>
+                        </span>
+                      ) : waterBodiesState?.loaded ? (
+                        <span className="text-emerald-700">
+                          {waterBodiesState.count} OSM features
+                          {waterBodiesState.fromCache ? ' (cached)' : ''}
+                        </span>
+                      ) : null}
+                    </div>
+                  )}
+                </div>
               ))}
             </div>
           </div>
         )}
       </div>
+
+      {/* Water bodies loading / error banner when layer is active */}
+      {layers.waterBodies && waterBodiesState?.loading && !layersOpen && (
+        <div className="flex items-center gap-1.5 rounded-xl border border-sky-200 bg-white/95 px-3 py-1.5 text-[11px] font-medium text-sky-700 shadow-md backdrop-blur-sm">
+          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+          <span>Loading OSM water bodies...</span>
+        </div>
+      )}
+
+      {layers.waterBodies && waterBodiesState?.error && (
+        <div className="flex max-w-64 items-start gap-2 rounded-xl border border-amber-200 bg-amber-50/95 px-3 py-2 text-[11px] text-amber-900 shadow-md backdrop-blur-sm">
+          <div className="flex-1 leading-snug">
+            <div>{waterBodiesState.error}</div>
+            <button
+              type="button"
+              onClick={onRetryWaterBodies}
+              className="mt-1 font-semibold text-amber-800 underline hover:text-amber-950"
+            >
+              Retry Overpass fetch
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Geolocation error banner */}
       {geoError && (
