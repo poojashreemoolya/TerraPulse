@@ -199,7 +199,7 @@ def test_unknown_api_route_returns_json_404(client):
     resp = client.get("/api/does-not-exist")
     assert resp.status_code == 404
     assert resp.content_type.startswith("application/json")
-    assert resp.get_json() == {"success": False, "error": "Endpoint not found."}
+    assert resp.get_json() == {"success": False, "error": "Resource not found."}
 
 
 def test_wrong_method_returns_json_405(client):

@@ -1,15 +1,27 @@
 from flask import Blueprint, jsonify, request
 
-from services.geo_service import (
-    coverage_for_point,
-    coverage_summary,
-    district_by_code,
-    list_districts,
-    list_locations,
-    list_states,
-    state_by_code,
-    validate_coordinates,
-)
+if __package__ and "." in __package__:
+    from ..services.geo_service import (
+        coverage_for_point,
+        coverage_summary,
+        district_by_code,
+        list_districts,
+        list_locations,
+        list_states,
+        state_by_code,
+        validate_coordinates,
+    )
+else:
+    from services.geo_service import (
+        coverage_for_point,
+        coverage_summary,
+        district_by_code,
+        list_districts,
+        list_locations,
+        list_states,
+        state_by_code,
+        validate_coordinates,
+    )
 
 geo_bp = Blueprint("geo", __name__, url_prefix="/api/geo")
 
