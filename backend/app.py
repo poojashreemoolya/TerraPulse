@@ -1,11 +1,21 @@
 from flask import Flask, jsonify, request
 from flask_cors import CORS
+from database.db import init_db
+from routes.dashboard_routes import dashboard_bp
+from routes.reports_routes import reports_bp
 from services.weather_service import get_current_weather
 
 app = Flask(__name__)
 
 # Allow communication from the React frontend
 CORS(app)
+
+# Ensure SQLite tables exist before handling requests
+init_db()
+
+# Register Member 4 (Dashboard & Community Reports) routes
+app.register_blueprint(reports_bp)
+app.register_blueprint(dashboard_bp)
 
 
 @app.route("/")
