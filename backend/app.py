@@ -12,6 +12,7 @@ if __package__:
     from .routes.dashboard_routes import dashboard_bp
     from .routes.reports_routes import reports_bp
     from .routes.weather_routes import weather_bp
+    from .routes.air_quality_routes import air_quality_bp
     from .services.security import (
         SlidingWindowRateLimiter,
         load_security_config,
@@ -26,6 +27,7 @@ else:
     from routes.dashboard_routes import dashboard_bp
     from routes.reports_routes import reports_bp
     from routes.weather_routes import weather_bp
+    from routes.air_quality_routes import air_quality_bp
     from services.security import (
         SlidingWindowRateLimiter,
         load_security_config,
@@ -112,6 +114,7 @@ def create_app(test_config=None):
         return jsonify({"success": False, "error": "Internal server error."}), 500
 
     flask_app.register_blueprint(weather_bp)
+    flask_app.register_blueprint(air_quality_bp)
     flask_app.register_blueprint(climate_bp)
     flask_app.register_blueprint(reports_bp)
     flask_app.register_blueprint(dashboard_bp)

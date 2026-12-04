@@ -5,8 +5,10 @@ import {
   LayoutDashboard,
   Leaf,
   MessageSquarePlus,
+  Wind,
 } from 'lucide-react'
 import { HeatIntelligencePage } from './modules/heat/HeatIntelligencePage'
+import { AirQualityPage } from './modules/air-quality/AirQualityPage'
 import FloodIntelligencePage from './modules/flood/FloodIntelligencePage'
 import DashboardPage from './pages/DashboardPage'
 import CommunityReportsPage from './pages/CommunityReportsPage'
@@ -25,6 +27,13 @@ const MODULES = [
     Icon: Droplets,
     activeClasses: 'bg-sky-100 text-sky-900 ring-sky-300',
     activeIconClasses: 'text-sky-700',
+  },
+  {
+    id: 'air',
+    label: 'Air Quality',
+    Icon: Wind,
+    activeClasses: 'bg-purple-100 text-purple-900 ring-purple-300',
+    activeIconClasses: 'text-purple-700',
   },
   {
     id: 'dashboard',
@@ -104,6 +113,12 @@ function App() {
       {activeModule === 'flood' && (
         <main className="mx-auto flex w-full max-w-[1600px] flex-1 overflow-hidden p-3 sm:p-4">
           <FloodIntelligencePage />
+        </main>
+      )}
+
+      {activeModule === 'air' && (
+        <main className="mx-auto w-full max-w-6xl flex-1 overflow-y-auto px-4 py-6 sm:px-6 sm:py-8">
+          <AirQualityPage />
         </main>
       )}
 
