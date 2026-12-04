@@ -63,6 +63,7 @@ export const DEFAULT_MAP_LAYERS = {
   riskZones: true,
   waterloggingHotspots: true,
   waterBodies: false,
+  rainfall: false,
   userLocation: true,
 }
 

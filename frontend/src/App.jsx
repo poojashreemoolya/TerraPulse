@@ -125,23 +125,33 @@ export default function App() {
   }, [])
 
   const loadWeather = useCallback(async (lat, lng) => {
+    // Abort any in-flight request for a previous location so it cannot
+    // overwrite the result for this one.
     weatherAbortRef.current?.abort()
     const controller = new AbortController()
     weatherAbortRef.current = controller
 
-    setWeatherLoading(true)
+    // Drop the previous location's data immediately so the UI never shows
+    // stale weather while the new request is in flight.
+    setLiveWeather(null)
     setWeatherError(null)
+    setWeatherLoading(true)
 
     const result = await fetchLiveWeather(lat, lng, controller.signal)
-    if (result.aborted) return
+
+    // If this request was superseded or aborted, do nothing: a newer
+    // request (or unmount) owns the state now.
+    if (controller.signal.aborted || result?.aborted) {
+      return
+    }
 
     setWeatherLoading(false)
-    if (result.success) {
+    if (result?.success) {
       setLiveWeather(result)
       setWeatherError(null)
     } else {
       setLiveWeather(null)
-      setWeatherError(result.error)
+      setWeatherError(result?.error || 'Unable to load live weather data.')
     }
   }, [])
 
@@ -188,7 +198,7 @@ export default function App() {
     const origin = SAMPLE_FLOOD_ZONES[0]
 
     fetchLiveWeather(origin.lat, origin.lng, controller.signal).then((result) => {
-      if (result.aborted) return
+      if (result.aborted || controller.signal.aborted) return
       setWeatherLoading(false)
       if (result.success) {
         setLiveWeather(result)
@@ -200,9 +210,8 @@ export default function App() {
     })
 
     // Establish coverage for the default view from the API, not from a guess.
-    // The state update happens in the promise callback, after the await point.
     fetchNearestCoverage(origin.lat, origin.lng, controller.signal).then((result) => {
-      if (result.aborted) return
+      if (result.aborted || controller.signal.aborted) return
       const resolved = resolveCoverage(result, origin)
       setCoverage(resolved.coverage)
       setSelectedZone(resolved.zone)
@@ -210,6 +219,8 @@ export default function App() {
 
     return () => {
       controller.abort()
+      weatherAbortRef.current?.abort()
+      coverageAbortRef.current?.abort()
       waterBodiesAbortRef.current?.abort()
     }
   }, [])
@@ -340,6 +351,7 @@ export default function App() {
         >
           <FloodMap
             zones={SAMPLE_FLOOD_ZONES}
+            liveWeather={liveWeather}
             waterBodies={waterBodies}
             waterBodiesState={waterBodiesState}
             onRetryWaterBodies={handleRetryWaterBodies}
