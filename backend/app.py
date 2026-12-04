@@ -9,6 +9,8 @@ from flask_cors import CORS
 if __package__:
     from .database.db import init_db
     from .routes.climate_routes import climate_bp
+    from .routes.dashboard_routes import dashboard_bp
+    from .routes.reports_routes import reports_bp
     from .routes.weather_routes import weather_bp
     from .services.security import (
         SlidingWindowRateLimiter,
@@ -21,6 +23,8 @@ else:
         sys.path.insert(0, str(BACKEND_DIR))
     from database.db import init_db
     from routes.climate_routes import climate_bp
+    from routes.dashboard_routes import dashboard_bp
+    from routes.reports_routes import reports_bp
     from routes.weather_routes import weather_bp
     from services.security import (
         SlidingWindowRateLimiter,
@@ -109,6 +113,8 @@ def create_app(test_config=None):
 
     flask_app.register_blueprint(weather_bp)
     flask_app.register_blueprint(climate_bp)
+    flask_app.register_blueprint(reports_bp)
+    flask_app.register_blueprint(dashboard_bp)
 
     return flask_app
 

@@ -53,6 +53,7 @@ def load_security_config():
             os.environ.get("RATE_LIMIT_WRITE_WINDOW_SECONDS"), 60
         ),
         "MAX_CONTENT_LENGTH": 1 * 1024 * 1024,  # 1 MB request body cap
+        "TRUST_PROXY_HEADERS": _safe_bool(os.environ.get("TRUST_PROXY_HEADERS"), False),
     }
 
 
@@ -62,6 +63,12 @@ def _safe_int(value, default):
         return parsed if parsed > 0 else default
     except (TypeError, ValueError):
         return default
+
+
+def _safe_bool(value, default):
+    if value is None:
+        return default
+    return str(value).strip().lower() in {"1", "true", "yes", "on"}
 
 
 def validate_coordinates(raw_lat, raw_lon):
@@ -142,10 +149,26 @@ class SlidingWindowRateLimiter:
             return True, remaining, 0
 
 
+def _trust_proxy_headers():
+    return bool(current_app.config.get("TRUST_PROXY_HEADERS", False))
+
+
 def _client_identifier():
-    forwarded_for = request.headers.get("X-Forwarded-For", "")
-    if forwarded_for:
-        return forwarded_for.split(",")[0].strip()
+    """Resolve the rate-limit client identity.
+
+    Client-supplied forwarding headers are ignored by default because any anonymous
+    caller can rotate them. They are only consulted when TRUST_PROXY_HEADERS is
+    explicitly enabled for a deployment where every request passes through a trusted
+    proxy that overwrites/sanitizes X-Forwarded-For and the app is unreachable directly.
+    """
+    if _trust_proxy_headers():
+        forwarded_for = request.headers.get("X-Forwarded-For", "")
+        if forwarded_for:
+            # The trusted proxy appends the address it observed last; earlier
+            # entries are client-supplied and must never be trusted.
+            candidate = forwarded_for.split(",")[-1].strip()
+            if candidate:
+                return candidate
     return request.remote_addr or "unknown"
 
 

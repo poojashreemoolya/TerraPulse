@@ -1,7 +1,15 @@
 import { useState } from 'react'
-import { Droplets, Flame, Leaf } from 'lucide-react'
+import {
+  Droplets,
+  Flame,
+  LayoutDashboard,
+  Leaf,
+  MessageSquarePlus,
+} from 'lucide-react'
 import { HeatIntelligencePage } from './modules/heat/HeatIntelligencePage'
 import FloodIntelligencePage from './modules/flood/FloodIntelligencePage'
+import DashboardPage from './pages/DashboardPage'
+import CommunityReportsPage from './pages/CommunityReportsPage'
 
 const MODULES = [
   {
@@ -18,10 +26,25 @@ const MODULES = [
     activeClasses: 'bg-sky-100 text-sky-900 ring-sky-300',
     activeIconClasses: 'text-sky-700',
   },
+  {
+    id: 'dashboard',
+    label: 'Dashboard',
+    Icon: LayoutDashboard,
+    activeClasses: 'bg-teal-100 text-teal-900 ring-teal-300',
+    activeIconClasses: 'text-teal-700',
+  },
+  {
+    id: 'reports',
+    label: 'Community Reports',
+    Icon: MessageSquarePlus,
+    activeClasses: 'bg-teal-100 text-teal-900 ring-teal-300',
+    activeIconClasses: 'text-teal-700',
+  },
 ]
 
 function App() {
   const [activeModule, setActiveModule] = useState('heat')
+  const [dashboardRefreshKey, setDashboardRefreshKey] = useState(0)
 
   return (
     <div className="flex h-screen flex-col overflow-hidden bg-slate-50 text-slate-900">
@@ -41,7 +64,10 @@ function App() {
             </div>
           </div>
 
-          <nav aria-label="Climate modules" className="flex items-center gap-2">
+          <nav
+            aria-label="Climate modules"
+            className="flex flex-wrap items-center gap-2"
+          >
             {MODULES.map(({ id, label, Icon, activeClasses, activeIconClasses }) => {
               const isActive = activeModule === id
               return (
@@ -69,13 +95,34 @@ function App() {
         </div>
       </header>
 
-      {activeModule === 'heat' ? (
+      {activeModule === 'heat' && (
         <main className="mx-auto w-full max-w-6xl flex-1 overflow-y-auto px-4 py-6 sm:px-6 sm:py-8">
           <HeatIntelligencePage />
         </main>
-      ) : (
+      )}
+
+      {activeModule === 'flood' && (
         <main className="mx-auto flex w-full max-w-[1600px] flex-1 overflow-hidden p-3 sm:p-4">
           <FloodIntelligencePage />
+        </main>
+      )}
+
+      {activeModule === 'dashboard' && (
+        <main className="mx-auto w-full max-w-6xl flex-1 overflow-y-auto px-4 py-6 sm:px-6 sm:py-8">
+          <DashboardPage
+            onNavigateToReports={() => setActiveModule('reports')}
+            refreshTrigger={dashboardRefreshKey}
+          />
+        </main>
+      )}
+
+      {activeModule === 'reports' && (
+        <main className="mx-auto w-full max-w-6xl flex-1 overflow-y-auto px-4 py-6 sm:px-6 sm:py-8">
+          <CommunityReportsPage
+            onReportCreated={() =>
+              setDashboardRefreshKey((count) => count + 1)
+            }
+          />
         </main>
       )}
 

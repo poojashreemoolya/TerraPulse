@@ -24,6 +24,8 @@ This document summarizes the security controls implemented in the TerraPulse Fla
    - Thread-safe sliding-window rate limiting is active on public endpoints (`/`, `/api/health`, `/api/weather`) with configurable `RATE_LIMIT_PUBLIC_MAX` / `RATE_LIMIT_PUBLIC_WINDOW_SECONDS`.
    - A stricter `write` scope (`RATE_LIMIT_WRITE_MAX` / `RATE_LIMIT_WRITE_WINDOW_SECONDS`) is provided for report submission and write endpoints.
    - Exceeded limits return `429 Too Many Requests` with `Retry-After` and `X-RateLimit-*` headers.
+   - **Client identity**: the limiter keys on `request.remote_addr`. Client-supplied `X-Forwarded-For` / `X-Real-IP` headers are **ignored by default**, because anonymous callers can rotate them to evade per-client limits. Setting `TRUST_PROXY_HEADERS=true` makes the limiter use the **last** `X-Forwarded-For` entry (the address appended by the trusted proxy); earlier entries remain untrusted.
+   - `GET /api/reports` pagination defaults to 50 rows and caps at 200 rows (`limit` above 200 is clamped to 200); zero, negative, non-integer or boolean limits return `400`.
 5. **Authentication & Authorization (`@require_auth`)**
    - `@require_auth(roles=...)` validates `Authorization: Bearer <token>` or `X-API-Key: <token>` using constant-time `hmac.compare_digest` against server-configured tokens (`reporter` and `admin` roles).
    - Missing or invalid credentials return `401`; valid credentials lacking the required role return `403`.
@@ -44,6 +46,7 @@ This document summarizes the security controls implemented in the TerraPulse Fla
 The following protections cannot be enforced by Flask source code alone and **must** be configured in the deployment environment:
 
 1. **HTTPS / TLS Termination**: Not active in local `app.run` development; production must deploy behind a TLS-terminating reverse proxy (e.g., Nginx, Caddy, cloud load balancer) redirecting HTTP to HTTPS and forwarding `X-Forwarded-Proto: https` and `X-Forwarded-For`.
+   - If (and only if) every request reaches the app through that trusted proxy and the app is not directly reachable, set `TRUST_PROXY_HEADERS=true` so rate limiting can use `X-Forwarded-For`. The proxy must overwrite/sanitize the header; do not enable this when clients can reach the app directly.
 2. **Production WSGI Server**: Not active in local development; production must run via a WSGI server such as Gunicorn or Waitress rather than Flask's built-in development server (`app.run`).
 3. **Secret & User-Auth Management**: Inject strong random values for `TERRAPULSE_SECRET_KEY`, `TERRAPULSE_REPORT_TOKEN`, and `TERRAPULSE_ADMIN_TOKEN` via environment/secret manager; never commit `.env` files, keep administrative tokens strictly server-side, and use a secure user-authentication flow or short-lived backend-issued credentials for browser report submissions (never `VITE_*` secrets).
 4. **Strict Origin Configuration**: Set `APP_ENV=production` and `CORS_ORIGINS=https://<your-frontend-domain>`.
