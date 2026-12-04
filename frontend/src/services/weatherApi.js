@@ -1,6 +1,9 @@
 /**
  * Client for TerraPulse's Flask weather API (`/api/weather` and `/api/health`).
  * Consumes real Open-Meteo data returned by the shared backend without inventing readings.
+ *
+ * Heat Intelligence uses the throwing helpers (`fetchWeatherByCoords`, `fetchBackendHealth`).
+ * Flood Intelligence uses the non-throwing compatibility wrapper (`fetchLiveWeather`).
  */
 
 const WMO_WEATHER_CODES = {
@@ -55,7 +58,7 @@ export function formatCompassDirection(degrees) {
   return directions[index]
 }
 
-export async function fetchWeatherByCoords(lat, lon, { signal } = {}) {
+async function requestWeather(lat, lon, { signal } = {}) {
   const latitude = Number(lat)
   const longitude = Number(lon)
 
@@ -109,6 +112,34 @@ export async function fetchWeatherByCoords(lat, lon, { signal } = {}) {
   }
 
   return payload
+}
+
+export async function fetchWeatherByCoords(lat, lon, { signal } = {}) {
+  return requestWeather(lat, lon, { signal })
+}
+
+/**
+ * Flood Intelligence compatibility wrapper: same request, but returns a result object
+ * instead of throwing, so callers can render an inline error and keep sample data.
+ */
+export async function fetchLiveWeather(lat, lon, signal) {
+  try {
+    const payload = await requestWeather(lat, lon, { signal })
+    return {
+      success: true,
+      location: payload.location,
+      current: payload.current_weather,
+      units: payload.units,
+    }
+  } catch (error) {
+    if (error?.name === 'AbortError') {
+      return { success: false, aborted: true }
+    }
+    return {
+      success: false,
+      error: error?.message || 'Unable to load live weather data.',
+    }
+  }
 }
 
 export async function fetchBackendHealth({ signal } = {}) {

@@ -1,11 +1,32 @@
-import { Flame, Leaf } from 'lucide-react'
+import { useState } from 'react'
+import { Droplets, Flame, Leaf } from 'lucide-react'
 import { HeatIntelligencePage } from './modules/heat/HeatIntelligencePage'
+import FloodIntelligencePage from './modules/flood/FloodIntelligencePage'
+
+const MODULES = [
+  {
+    id: 'heat',
+    label: 'Heat Intelligence',
+    Icon: Flame,
+    activeClasses: 'bg-amber-100 text-amber-900 ring-amber-300',
+    activeIconClasses: 'text-amber-700',
+  },
+  {
+    id: 'flood',
+    label: 'Flood Intelligence',
+    Icon: Droplets,
+    activeClasses: 'bg-sky-100 text-sky-900 ring-sky-300',
+    activeIconClasses: 'text-sky-700',
+  },
+]
 
 function App() {
+  const [activeModule, setActiveModule] = useState('heat')
+
   return (
-    <div className="flex min-h-screen flex-col bg-slate-50 text-slate-900">
+    <div className="flex h-screen flex-col overflow-hidden bg-slate-50 text-slate-900">
       <header className="border-b border-slate-200 bg-white/95 backdrop-blur-xs">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3.5 sm:px-6">
+        <div className="mx-auto flex max-w-[1600px] flex-wrap items-center justify-between gap-3 px-4 py-3.5 sm:px-6">
           <div className="flex items-center gap-2.5">
             <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-600 text-white shadow-xs">
               <Leaf className="h-5 w-5" />
@@ -20,22 +41,47 @@ function App() {
             </div>
           </div>
 
-          <nav aria-label="Active module" className="flex items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-3 py-1.5 text-xs font-semibold text-amber-900 ring-1 ring-amber-300">
-              <Flame className="h-3.5 w-3.5 text-amber-700" />
-              <span>Heat Intelligence</span>
-            </span>
+          <nav aria-label="Climate modules" className="flex items-center gap-2">
+            {MODULES.map(({ id, label, Icon, activeClasses, activeIconClasses }) => {
+              const isActive = activeModule === id
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  aria-pressed={isActive}
+                  onClick={() => setActiveModule(id)}
+                  className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold ring-1 transition ${
+                    isActive
+                      ? activeClasses
+                      : 'bg-white text-slate-600 ring-slate-200 hover:bg-slate-50'
+                  }`}
+                >
+                  <Icon
+                    className={`h-3.5 w-3.5 ${
+                      isActive ? activeIconClasses : 'text-slate-500'
+                    }`}
+                  />
+                  <span>{label}</span>
+                </button>
+              )
+            })}
           </nav>
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6 sm:py-8">
-        <HeatIntelligencePage />
-      </main>
+      {activeModule === 'heat' ? (
+        <main className="mx-auto w-full max-w-6xl flex-1 overflow-y-auto px-4 py-6 sm:px-6 sm:py-8">
+          <HeatIntelligencePage />
+        </main>
+      ) : (
+        <main className="mx-auto flex w-full max-w-[1600px] flex-1 overflow-hidden p-3 sm:p-4">
+          <FloodIntelligencePage />
+        </main>
+      )}
 
       <footer className="border-t border-slate-200 bg-white">
-        <div className="mx-auto flex max-w-6xl flex-col gap-1 px-4 py-4 text-xs text-slate-500 sm:flex-row sm:items-center sm:justify-between sm:px-6">
-          <span>TerraPulse — Heat Exposure &amp; Preventive Guidance</span>
+        <div className="mx-auto flex max-w-[1600px] flex-col gap-1 px-4 py-3 text-xs text-slate-500 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+          <span>TerraPulse — Hyperlocal Climate Intelligence</span>
           <span>Live weather source: Open-Meteo via TerraPulse Flask API</span>
         </div>
       </footer>
