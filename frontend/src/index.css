@@ -1,7 +1,18 @@
+@import "leaflet/dist/leaflet.css";
 @import "tailwindcss";
 
 @layer base {
   body {
     @apply bg-slate-50 text-slate-900 antialiased;
   }
+}
+
+.leaflet-container {
+  font-family: inherit;
+  z-index: 0;
+}
+
+/* Hide Member 2's flood-specific legend only inside Heat Intelligence's map wrapper */
+.heat-intelligence-map .leaflet-container > .bottom-3.left-3:not([data-heat-legend="true"]) {
+  display: none;
 }
