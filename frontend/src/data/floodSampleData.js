@@ -5,6 +5,20 @@ export const DEFAULT_MAP_CENTER = {
   zoom: 12,
 }
 
+/**
+ * Describes the hand-authored Mangaluru dataset below. This is DEMO coverage:
+ * static sample values, not a live or monitored feed.
+ *
+ * The dataset carries no coverage geometry of its own. Whether it applies to a
+ * point is decided by the backend (`demo.applicable` in /api/geo/nearest), so the
+ * radius and its origin live in exactly one place.
+ */
+export const DEMO_DATASET = {
+  id: 'mangaluru-demo',
+  label: 'Mangaluru demo dataset',
+}
+
+
 export const SEVERITY_CONFIG = {
   low: {
     label: 'Low',

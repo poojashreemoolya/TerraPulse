@@ -5,28 +5,80 @@ import FloodIntelligencePanel from './components/flood/FloodIntelligencePanel'
 import {
   DEFAULT_MAP_CENTER,
   DEFAULT_MAP_LAYERS,
+  DEMO_DATASET,
   SAMPLE_FLOOD_ZONES,
 } from './data/floodSampleData'
 import { fetchLiveWeather } from './services/weatherApi'
 import { fetchMangaluruWaterBodies } from './services/waterBodiesApi'
+import { fetchNearestCoverage } from './services/geoApi'
+import { findNearestZone } from './utils/geo'
 
-function findNearestZone(lat, lng, zones) {
-  if (!zones.length) return null
-  let nearest = zones[0]
-  let minDistSq = (zones[0].lat - lat) ** 2 + (zones[0].lng - lng) ** 2
+// Demo datasets we can actually render on the map. The API names the dataset
+// that applies at a point; if we hold no sample data for that id we show
+// nothing rather than borrowing the Mangaluru zones for another dataset.
+const DEMO_ZONES_BY_DATASET = {
+  [DEMO_DATASET.id]: SAMPLE_FLOOD_ZONES,
+}
 
-  for (let i = 1; i < zones.length; i += 1) {
-    const distSq = (zones[i].lat - lat) ** 2 + (zones[i].lng - lng) ** 2
-    if (distSq < minDistSq) {
-      minDistSq = distSq
-      nearest = zones[i]
+const IDLE_COVERAGE = {
+  status: 'idle',
+  level: null,
+  inBoundingBox: null,
+  nearestLocation: null,
+  nearestDistrict: null,
+  demo: { applicable: false, datasetId: null },
+}
+
+function toCoverageState(payload) {
+  const geographic = payload.geographic || {}
+  const monitoring = payload.monitoring || {}
+  const demo = payload.demo || {}
+  const nearest = monitoring.nearestLocation
+
+  return {
+    status: 'ready',
+    level: monitoring.level || 'none',
+    inBoundingBox: geographic.inBoundingBox ?? null,
+    nearestLocation: nearest
+      ? {
+          name: nearest.name,
+          stateCode: nearest.stateCode,
+          level: nearest.level,
+          distanceKm: nearest.distanceKm,
+        }
+      : null,
+    nearestDistrict: geographic.nearestRegisteredDistrict || null,
+    // Radius and note stay on the API response; the UI reads names and
+    // distances only, so they are not copied into component state.
+    demo: {
+      applicable: demo.applicable === true,
+      datasetId: demo.datasetId ?? null,
+    },
+  }
+}
+
+/**
+ * Turn an API result into the coverage state to store. The returned zone is only
+ * non-null when the backend says demo data applies at that point.
+ */
+function resolveCoverage(result, candidateZone) {
+  if (!result.success) {
+    return {
+      // The failure reason stays on the fetch result; state only records
+      // that coverage could not be determined.
+      coverage: { ...IDLE_COVERAGE, status: 'unavailable' },
+      zone: null,
     }
   }
-  return nearest
+
+  const next = toCoverageState(result)
+  const knownDataset = Boolean(DEMO_ZONES_BY_DATASET[next.demo.datasetId])
+  return { coverage: next, zone: next.demo.applicable && knownDataset ? candidateZone : null }
 }
 
 export default function App() {
-  const [selectedZone, setSelectedZone] = useState(SAMPLE_FLOOD_ZONES[0])
+  // No zone is claimed until the backend confirms demo coverage for the point.
+  const [selectedZone, setSelectedZone] = useState(null)
   const [inspectedPoint, setInspectedPoint] = useState(null)
   const [userLocation, setUserLocation] = useState(null)
   const [focusTarget, setFocusTarget] = useState(null)
@@ -37,6 +89,9 @@ export default function App() {
   const [weatherError, setWeatherError] = useState(null)
   const weatherAbortRef = useRef(null)
 
+  const [coverage, setCoverage] = useState({ ...IDLE_COVERAGE, status: 'loading' })
+  const coverageAbortRef = useRef(null)
+
   const [waterBodies, setWaterBodies] = useState([])
   const [waterBodiesState, setWaterBodiesState] = useState({
     loading: false,
@@ -46,6 +101,28 @@ export default function App() {
     count: 0,
   })
   const waterBodiesAbortRef = useRef(null)
+
+  /**
+   * Ask the backend what coverage applies at a point, then show a demo zone only
+   * if the backend says demo data is applicable there. The candidate zone is
+   * merely which sample zone to display; it never grants coverage by itself.
+   */
+  const applyCoverage = useCallback(async (lat, lng, candidateZone = null) => {
+    coverageAbortRef.current?.abort()
+    const controller = new AbortController()
+    coverageAbortRef.current = controller
+
+    // Enter loading with no stale coverage details and no demo claim.
+    setCoverage({ ...IDLE_COVERAGE, status: 'loading' })
+    setSelectedZone(null)
+
+    const result = await fetchNearestCoverage(lat, lng, controller.signal)
+    if (result.aborted) return
+
+    const resolved = resolveCoverage(result, candidateZone)
+    setCoverage(resolved.coverage)
+    setSelectedZone(resolved.zone)
+  }, [])
 
   const loadWeather = useCallback(async (lat, lng) => {
     weatherAbortRef.current?.abort()
@@ -106,12 +183,11 @@ export default function App() {
   useEffect(() => {
     const controller = new AbortController()
     weatherAbortRef.current = controller
+    coverageAbortRef.current = controller
 
-    fetchLiveWeather(
-      SAMPLE_FLOOD_ZONES[0].lat,
-      SAMPLE_FLOOD_ZONES[0].lng,
-      controller.signal
-    ).then((result) => {
+    const origin = SAMPLE_FLOOD_ZONES[0]
+
+    fetchLiveWeather(origin.lat, origin.lng, controller.signal).then((result) => {
       if (result.aborted) return
       setWeatherLoading(false)
       if (result.success) {
@@ -121,6 +197,15 @@ export default function App() {
         setLiveWeather(null)
         setWeatherError(result.error)
       }
+    })
+
+    // Establish coverage for the default view from the API, not from a guess.
+    // The state update happens in the promise callback, after the await point.
+    fetchNearestCoverage(origin.lat, origin.lng, controller.signal).then((result) => {
+      if (result.aborted) return
+      const resolved = resolveCoverage(result, origin)
+      setCoverage(resolved.coverage)
+      setSelectedZone(resolved.zone)
     })
 
     return () => {
@@ -162,17 +247,17 @@ export default function App() {
   const handleSelectZone = useCallback(
     (zone) => {
       setInspectedPoint(null)
-      setSelectedZone(zone)
       setFocusTarget({ lat: zone.lat, lng: zone.lng, zoom: 14 })
       loadWeather(zone.lat, zone.lng)
+      applyCoverage(zone.lat, zone.lng, zone)
     },
-    [loadWeather]
+    [applyCoverage, loadWeather]
   )
 
   const handleInspectPoint = useCallback(
     (coords) => {
-      const nearest = findNearestZone(coords.lat, coords.lng, SAMPLE_FLOOD_ZONES)
-      if (nearest) setSelectedZone(nearest)
+      const { zone } = findNearestZone(coords.lat, coords.lng, SAMPLE_FLOOD_ZONES)
+
       setInspectedPoint({
         lat: coords.lat,
         lng: coords.lng,
@@ -180,19 +265,17 @@ export default function App() {
         source: 'map-click',
       })
       loadWeather(coords.lat, coords.lng)
+      applyCoverage(coords.lat, coords.lng, zone)
     },
-    [loadWeather]
+    [applyCoverage, loadWeather]
   )
 
   const handleUserLocated = useCallback(
     (location) => {
       setUserLocation(location)
-      const nearest = findNearestZone(
-        location.lat,
-        location.lng,
-        SAMPLE_FLOOD_ZONES
-      )
-      if (nearest) setSelectedZone(nearest)
+
+      const { zone } = findNearestZone(location.lat, location.lng, SAMPLE_FLOOD_ZONES)
+
       setInspectedPoint({
         lat: location.lat,
         lng: location.lng,
@@ -200,15 +283,20 @@ export default function App() {
         source: 'geolocation',
       })
       loadWeather(location.lat, location.lng)
+      applyCoverage(location.lat, location.lng, zone)
     },
-    [loadWeather]
+    [applyCoverage, loadWeather]
   )
 
   const handleResetView = useCallback(() => {
     setInspectedPoint(null)
-    setSelectedZone(SAMPLE_FLOOD_ZONES[0])
     loadWeather(SAMPLE_FLOOD_ZONES[0].lat, SAMPLE_FLOOD_ZONES[0].lng)
-  }, [loadWeather])
+    applyCoverage(
+      SAMPLE_FLOOD_ZONES[0].lat,
+      SAMPLE_FLOOD_ZONES[0].lng,
+      SAMPLE_FLOOD_ZONES[0]
+    )
+  }, [applyCoverage, loadWeather])
 
   return (
     <div className="flex min-h-screen flex-col bg-slate-50 text-slate-900 lg:h-screen lg:overflow-hidden">
@@ -276,6 +364,8 @@ export default function App() {
             zones={SAMPLE_FLOOD_ZONES}
             selectedZone={selectedZone}
             inspectedPoint={inspectedPoint}
+            coverage={coverage}
+            demoDataset={DEMO_DATASET}
             liveWeather={liveWeather}
             weatherLoading={weatherLoading}
             weatherError={weatherError}
