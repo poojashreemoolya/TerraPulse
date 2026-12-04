@@ -189,6 +189,7 @@ export default function FloodMap({
                     fillColor: style.color,
                     fillOpacity: 0.95,
                   }}
+                  bubblingMouseEvents={false}
                   eventHandlers={{
                     click: () => onSelectZone(zone),
                   }}
