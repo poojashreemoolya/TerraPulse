@@ -1,0 +1,23 @@
+
+# Python
+venv/
+.venv/
+__pycache__/
+*.py[cod]
+*.db
+.pytest_cache/
+
+# Environment variables
+.env
+.env.*
+!.env.example
+
+# React / Node
+node_modules/
+dist/
+.vite/
+
+# Editor and OS
+.vscode/
+.DS_Store
+Thumbs.db
