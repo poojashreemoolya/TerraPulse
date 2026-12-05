@@ -1,3 +1,4 @@
+import { apiUrl } from './apiBase'
 async function requestJson(url, options = {}) {
   let response
   try {
@@ -35,13 +36,15 @@ export async function fetchReports({ reportType = '', severity = '' } = {}) {
   }
 
   const query = params.toString()
-  const url = query ? `/api/reports?${query}` : '/api/reports'
+  const url = query
+  ? apiUrl(`/api/reports?${query}`)
+  : apiUrl('/api/reports')
   const data = await requestJson(url)
   return data.reports || []
 }
 
 export async function submitReport(reportData) {
-  const data = await requestJson('/api/reports', {
+  const data = await requestJson(apiUrl('/api/reports'), {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -52,6 +55,6 @@ export async function submitReport(reportData) {
 }
 
 export async function fetchDashboardSummary() {
-  const data = await requestJson('/api/dashboard')
+  const data = await requestJson(apiUrl('/api/dashboard'))
   return data.summary
 }

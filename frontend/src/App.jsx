@@ -12,6 +12,7 @@ import { AirQualityPage } from './modules/air-quality/AirQualityPage'
 import FloodIntelligencePage from './modules/flood/FloodIntelligencePage'
 import DashboardPage from './pages/DashboardPage'
 import CommunityReportsPage from './pages/CommunityReportsPage'
+import LandingPage from './pages/LandingPage'
 
 const MODULES = [
   {
@@ -52,14 +53,23 @@ const MODULES = [
 ]
 
 function App() {
-  const [activeModule, setActiveModule] = useState('heat')
+  const [activeModule, setActiveModule] = useState('home')
   const [dashboardRefreshKey, setDashboardRefreshKey] = useState(0)
+
+  if (activeModule === 'home') {
+    return <LandingPage onNavigate={setActiveModule} />
+  }
 
   return (
     <div className="flex h-screen flex-col overflow-hidden bg-slate-50 text-slate-900">
       <header className="border-b border-slate-200 bg-white/95 backdrop-blur-xs">
         <div className="mx-auto flex max-w-[1600px] flex-wrap items-center justify-between gap-3 px-4 py-3.5 sm:px-6">
-          <div className="flex items-center gap-2.5">
+          <button
+            type="button"
+            onClick={() => setActiveModule('home')}
+            aria-label="Go to TerraPulse home"
+            className="flex items-center gap-2.5 rounded-xl text-left transition hover:opacity-80"
+          >
             <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-600 text-white shadow-xs">
               <Leaf className="h-5 w-5" />
             </div>
@@ -71,7 +81,7 @@ function App() {
                 Hyperlocal Climate Intelligence
               </span>
             </div>
-          </div>
+          </button>
 
           <nav
             aria-label="Climate modules"

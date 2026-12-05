@@ -1,3 +1,4 @@
+import { apiUrl } from './apiBase'
 async function requestAirQuality(lat, lon, { signal } = {}) {
   const latitude = Number(lat)
   const longitude = Number(lon)
@@ -16,7 +17,7 @@ async function requestAirQuality(lat, lon, { signal } = {}) {
 
   let response
   try {
-    response = await fetch(`/api/air-quality?${query.toString()}`, {
+   response = await fetch(apiUrl(`/api/air-quality?${query.toString()}`), {
       method: 'GET',
       headers: { Accept: 'application/json' },
       signal,

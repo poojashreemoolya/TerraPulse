@@ -1,3 +1,4 @@
+import { apiUrl } from './apiBase'
 /**
  * Client for TerraPulse's Flask weather API (`/api/weather` and `/api/health`).
  * Consumes real Open-Meteo data returned by the shared backend without inventing readings.
@@ -76,7 +77,7 @@ async function requestWeather(lat, lon, { signal } = {}) {
 
   let response
   try {
-    response = await fetch(`/api/weather?${query.toString()}`, {
+    response = await fetch(apiUrl(`/api/weather?${query.toString()}`), {
       method: 'GET',
       headers: { Accept: 'application/json' },
       signal,
@@ -143,7 +144,7 @@ export async function fetchLiveWeather(lat, lon, signal) {
 }
 
 export async function fetchBackendHealth({ signal } = {}) {
-  const response = await fetch('/api/health', {
+  const response = await fetch(apiUrl('/api/health'), {
     method: 'GET',
     headers: { Accept: 'application/json' },
     signal,
