@@ -1,0 +1,12 @@
+/*
+ * Heat uses the shared FloodMap and its current extension point. Hide the
+ * Flood-only legend and helper pill inside Heat's map wrapper so the Heat
+ * legend and Heat guidance remain the visible context.
+ */
+.heat-intelligence-map .leaflet-container > .bottom-3.left-3:not([data-heat-legend='true']) {
+  display: none;
+}
+
+.heat-intelligence-map .leaflet-container ~ .pointer-events-none.absolute.top-3.left-3 {
+  display: none;
+}

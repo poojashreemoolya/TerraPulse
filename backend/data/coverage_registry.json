@@ -1,0 +1,138 @@
+{
+  "_meta": {
+    "schemaVersion": 1,
+    "coverageModel": {
+      "monitored": "Location has a configured, live data pipeline. None exist yet.",
+      "demo": "Location has a static sample dataset only.",
+      "planned": "Location is registered for future monitoring but publishes no data."
+    },
+    "districtCompleteness": "registry_only",
+    "knownGap": "This registry holds only districts referenced by a registered location. It is NOT a complete national district list. A verified LGD snapshot is required before any national district list is published.",
+    "referencePointCaveat": "District referencePoint values are city-centre coordinates of the referencing location, not district centroids. They are used only for straight-line proximity, never as a boundary lookup.",
+    "verifiedAt": "2026-12-04"
+  },
+  "districts": [
+    { "code": "KA-DAKSHINA-KANNADA", "name": "Dakshina Kannada", "stateCode": "KA", "referencePoint": { "lat": 12.9141, "lng": 74.8560 }, "referencePointKind": "city_centre", "source": "TerraPulse demo dataset (Mangaluru)" },
+    { "code": "MH-MUMBAI-CITY", "name": "Mumbai City", "stateCode": "MH", "referencePoint": { "lat": 19.0760, "lng": 72.8777 }, "referencePointKind": "city_centre", "source": "TerraPulse coverage registry" },
+    { "code": "TN-CHENNAI", "name": "Chennai", "stateCode": "TN", "referencePoint": { "lat": 13.0827, "lng": 80.2707 }, "referencePointKind": "city_centre", "source": "TerraPulse coverage registry" },
+    { "code": "WB-KOLKATA", "name": "Kolkata", "stateCode": "WB", "referencePoint": { "lat": 22.5726, "lng": 88.3639 }, "referencePointKind": "city_centre", "source": "TerraPulse coverage registry" },
+    { "code": "AS-KAMRUP-METROPOLITAN", "name": "Kamrup Metropolitan", "stateCode": "AS", "referencePoint": { "lat": 26.1445, "lng": 91.7362 }, "referencePointKind": "city_centre", "source": "TerraPulse coverage registry" },
+    { "code": "BR-PATNA", "name": "Patna", "stateCode": "BR", "referencePoint": { "lat": 25.5941, "lng": 85.1376 }, "referencePointKind": "city_centre", "source": "TerraPulse coverage registry" },
+    { "code": "GJ-SURAT", "name": "Surat", "stateCode": "GJ", "referencePoint": { "lat": 21.1702, "lng": 72.8311 }, "referencePointKind": "city_centre", "source": "TerraPulse coverage registry" },
+    { "code": "TS-HYDERABAD", "name": "Hyderabad", "stateCode": "TS", "referencePoint": { "lat": 17.3850, "lng": 78.4867 }, "referencePointKind": "city_centre", "source": "TerraPulse coverage registry" },
+    { "code": "KA-BENGALURU-URBAN", "name": "Bengaluru Urban", "stateCode": "KA", "referencePoint": { "lat": 12.9716, "lng": 77.5946 }, "referencePointKind": "city_centre", "source": "TerraPulse coverage registry" },
+    { "code": "KL-ERNAKULAM", "name": "Ernakulam", "stateCode": "KL", "referencePoint": { "lat": 9.9312, "lng": 76.2673 }, "referencePointKind": "city_centre", "source": "TerraPulse coverage registry" }
+  ],
+  "locations": [
+    {
+      "id": "mng-mangaluru",
+      "name": "Mangaluru",
+      "stateCode": "KA",
+      "districtCode": "KA-DAKSHINA-KANNADA",
+      "lat": 12.9141,
+      "lng": 74.8560,
+      "level": "demo",
+      "coverageRadiusKm": 25,
+      "datasetId": "mangaluru-demo"
+    },
+    {
+      "id": "mh-mumbai",
+      "name": "Mumbai",
+      "stateCode": "MH",
+      "districtCode": "MH-MUMBAI-CITY",
+      "lat": 19.0760,
+      "lng": 72.8777,
+      "level": "planned",
+      "coverageRadiusKm": 50,
+      "datasetId": null
+    },
+    {
+      "id": "tn-chennai",
+      "name": "Chennai",
+      "stateCode": "TN",
+      "districtCode": "TN-CHENNAI",
+      "lat": 13.0827,
+      "lng": 80.2707,
+      "level": "planned",
+      "coverageRadiusKm": 50,
+      "datasetId": null
+    },
+    {
+      "id": "wb-kolkata",
+      "name": "Kolkata",
+      "stateCode": "WB",
+      "districtCode": "WB-KOLKATA",
+      "lat": 22.5726,
+      "lng": 88.3639,
+      "level": "planned",
+      "coverageRadiusKm": 50,
+      "datasetId": null
+    },
+    {
+      "id": "as-guwahati",
+      "name": "Guwahati",
+      "stateCode": "AS",
+      "districtCode": "AS-KAMRUP-METROPOLITAN",
+      "lat": 26.1445,
+      "lng": 91.7362,
+      "level": "planned",
+      "coverageRadiusKm": 50,
+      "datasetId": null
+    },
+    {
+      "id": "br-patna",
+      "name": "Patna",
+      "stateCode": "BR",
+      "districtCode": "BR-PATNA",
+      "lat": 25.5941,
+      "lng": 85.1376,
+      "level": "planned",
+      "coverageRadiusKm": 50,
+      "datasetId": null
+    },
+    {
+      "id": "gj-surat",
+      "name": "Surat",
+      "stateCode": "GJ",
+      "districtCode": "GJ-SURAT",
+      "lat": 21.1702,
+      "lng": 72.8311,
+      "level": "planned",
+      "coverageRadiusKm": 50,
+      "datasetId": null
+    },
+    {
+      "id": "ts-hyderabad",
+      "name": "Hyderabad",
+      "stateCode": "TS",
+      "districtCode": "TS-HYDERABAD",
+      "lat": 17.3850,
+      "lng": 78.4867,
+      "level": "planned",
+      "coverageRadiusKm": 50,
+      "datasetId": null
+    },
+    {
+      "id": "ka-bengaluru",
+      "name": "Bengaluru",
+      "stateCode": "KA",
+      "districtCode": "KA-BENGALURU-URBAN",
+      "lat": 12.9716,
+      "lng": 77.5946,
+      "level": "planned",
+      "coverageRadiusKm": 50,
+      "datasetId": null
+    },
+    {
+      "id": "kl-kochi",
+      "name": "Kochi",
+      "stateCode": "KL",
+      "districtCode": "KL-ERNAKULAM",
+      "lat": 9.9312,
+      "lng": 76.2673,
+      "level": "planned",
+      "coverageRadiusKm": 50,
+      "datasetId": null
+    }
+  ]
+}

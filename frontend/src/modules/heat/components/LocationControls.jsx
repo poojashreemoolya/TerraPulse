@@ -1,12 +1,6 @@
 import { useState } from 'react'
 import { Compass, Loader2, MapPin, RefreshCw, Search } from 'lucide-react'
-
-const PRESET_COORDINATES = [
-  { name: 'New Delhi', lat: 28.6139, lon: 77.209 },
-  { name: 'Mumbai', lat: 19.076, lon: 72.8777 },
-  { name: 'Phoenix', lat: 33.4484, lon: -112.074 },
-  { name: 'London', lat: 51.5072, lon: -0.1276 },
-]
+import { HEAT_PRESET_COORDINATES } from '../heatMapConfig'
 
 export function LocationControls({
   coords,
@@ -15,10 +9,18 @@ export function LocationControls({
   onSelectCoords,
   onRefresh,
 }) {
+  const [prevCoords, setPrevCoords] = useState(coords)
   const [latInput, setLatInput] = useState(String(coords.lat))
   const [lonInput, setLonInput] = useState(String(coords.lon))
   const [validationError, setValidationError] = useState('')
   const [geoLoading, setGeoLoading] = useState(false)
+
+  if (coords.lat !== prevCoords.lat || coords.lon !== prevCoords.lon) {
+    setPrevCoords(coords)
+    setLatInput(String(coords.lat))
+    setLonInput(String(coords.lon))
+    setValidationError('')
+  }
 
   function syncAndSubmit(nextLat, nextLon) {
     setLatInput(String(nextLat))
@@ -163,7 +165,7 @@ export function LocationControls({
       <div className="mt-3 flex flex-col gap-2 border-t border-slate-100 pt-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex flex-wrap items-center gap-1.5">
           <span className="mr-1 text-xs font-medium text-slate-500">Quick coordinates (live API):</span>
-          {PRESET_COORDINATES.map((preset) => {
+          {HEAT_PRESET_COORDINATES.map((preset) => {
             const isActive =
               Math.abs(coords.lat - preset.lat) < 0.001 &&
               Math.abs(coords.lon - preset.lon) < 0.001

@@ -13,15 +13,137 @@ import {
   Radio,
 } from 'lucide-react'
 import { SEVERITY_CONFIG } from '../../data/floodSampleData'
+import { formatHourlyTime } from '../../services/weatherApi'
 
 function formatCoord(value) {
   return typeof value === 'number' ? value.toFixed(4) : '--'
+}
+
+function CoverageBadge({ coverage, demoDataset }) {
+  const status = coverage?.status
+  const level =
+    status === 'ready' ? coverage.level : status === 'loading' ? 'loading' : 'unknown'
+
+  if (level === 'monitored') {
+    return (
+      <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700">
+        <Radio className="h-3 w-3" />
+        Monitored
+      </span>
+    )
+  }
+
+  if (level === 'demo') {
+    // Only claim a named dataset when it is the one we actually render.
+    const knownDataset = coverage?.demo?.datasetId === demoDataset?.id
+    return (
+      <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-1 text-[11px] font-semibold text-amber-800">
+        <FlaskConical className="h-3 w-3" />
+        {knownDataset ? demoDataset?.label || 'Demo dataset' : 'Demo dataset'}
+      </span>
+    )
+  }
+
+  if (level === 'geographic') {
+    return (
+      <span className="inline-flex items-center gap-1 rounded-full border border-sky-200 bg-sky-50 px-2.5 py-1 text-[11px] font-semibold text-sky-800">
+        <MapPin className="h-3 w-3" />
+        Geography only
+      </span>
+    )
+  }
+
+  if (level === 'loading') {
+    return (
+      <span className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-semibold text-slate-600">
+        <Loader2 className="h-3 w-3 animate-spin" />
+        Checking coverage
+      </span>
+    )
+  }
+
+  if (level === 'unknown') {
+    return (
+      <span className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-semibold text-slate-600">
+        <MapPin className="h-3 w-3" />
+        Coverage unknown
+      </span>
+    )
+  }
+
+  return (
+    <span className="inline-flex items-center gap-1 rounded-full border border-slate-300 bg-slate-100 px-2.5 py-1 text-[11px] font-semibold text-slate-700">
+      <AlertTriangle className="h-3 w-3" />
+      No coverage
+    </span>
+  )
+}
+
+function OutOfCoverageCard({ coverage }) {
+  const nearestLocation = coverage?.nearestLocation
+  const nearestDistrict = coverage?.nearestDistrict
+
+  return (
+    <section className="rounded-xl border border-slate-300 bg-slate-50 p-4">
+      <div className="flex items-start gap-2.5">
+        <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-slate-500" />
+        <div className="min-w-0">
+          <h3 className="text-sm font-bold text-slate-900">
+            No flood data at this point
+          </h3>
+          <p className="mt-1 text-xs text-slate-600">
+            {coverage?.status === 'loading'
+              ? 'Checking which coverage applies here...'
+              : coverage?.status === 'unavailable'
+                ? 'Geography service unavailable. Only the Mangaluru demo dataset is available.'
+                : coverage?.inBoundingBox === false
+                  ? 'This point is outside the India coverage region, so there is no geographic or monitoring coverage.'
+                  : 'Geography is known here, but there is no monitoring or demo dataset for this location.'}
+          </p>
+        </div>
+      </div>
+
+      {(nearestLocation || nearestDistrict) && (
+        <dl className="mt-3 space-y-1.5 text-xs">
+          {nearestLocation && (
+            <div className="flex items-baseline justify-between gap-3">
+              <dt className="text-slate-500">Nearest registered location</dt>
+              <dd className="text-right font-semibold text-slate-800">
+                {nearestLocation.name}
+                {typeof nearestLocation.distanceKm === 'number' && (
+                  <span className="font-normal text-slate-500">
+                    {' '}
+                    · {nearestLocation.distanceKm} km
+                  </span>
+                )}
+              </dd>
+            </div>
+          )}
+          {nearestDistrict && (
+            <div className="flex items-baseline justify-between gap-3">
+              <dt className="text-slate-500">Nearest registered district</dt>
+              <dd className="text-right font-semibold text-slate-800">
+                {nearestDistrict.name} ({nearestDistrict.stateCode})
+              </dd>
+            </div>
+          )}
+        </dl>
+      )}
+
+      <p className="mt-2.5 border-t border-slate-200 pt-2 text-[11px] leading-snug text-slate-500">
+        Distances are straight-line (haversine). A registered district is a
+        geographic reference only and does not imply monitoring.
+      </p>
+    </section>
+  )
 }
 
 export default function FloodIntelligencePanel({
   zones,
   selectedZone,
   inspectedPoint,
+  coverage,
+  demoDataset,
   liveWeather,
   weatherLoading,
   weatherError,
@@ -33,6 +155,13 @@ export default function FloodIntelligencePanel({
   const severity = selectedZone
     ? SEVERITY_CONFIG[selectedZone.severity] || SEVERITY_CONFIG.low
     : null
+
+  // Sample metrics are only ever shown when the backend confirms that demo data
+  // applies at this point AND identifies the dataset we are actually rendering.
+  const showDemoData =
+    Boolean(selectedZone) &&
+    coverage?.demo?.applicable === true &&
+    coverage?.demo?.datasetId === demoDataset?.id
 
   const filteredZones =
     severityFilter === 'all'
@@ -64,10 +193,7 @@ export default function FloodIntelligencePanel({
             </div>
           </div>
 
-          <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-1 text-[11px] font-semibold text-amber-800">
-            <FlaskConical className="h-3 w-3" />
-            Stage 1 Sample Data
-          </span>
+          <CoverageBadge coverage={coverage} demoDataset={demoDataset} />
         </div>
       </div>
 
@@ -109,7 +235,7 @@ export default function FloodIntelligencePanel({
           </div>
 
           {/* Risk score bar when a sample flood zone is active */}
-          {!inspectedPoint && selectedZone && severity && (
+          {showDemoData && severity && (
             <div className="mt-3.5 space-y-1.5">
               <div className="flex items-center justify-between text-xs">
                 <span className="font-medium text-slate-600">
@@ -129,6 +255,12 @@ export default function FloodIntelligencePanel({
                 />
               </div>
               <p className="text-xs text-slate-600">{severity.summary}</p>
+            </div>
+          )}
+
+          {inspectedPoint && !selectedZone && (
+            <div className="mt-3">
+              <OutOfCoverageCard coverage={coverage} />
             </div>
           )}
 
@@ -177,13 +309,13 @@ export default function FloodIntelligencePanel({
               <div>
                 <div className="text-[11px] text-emerald-700">Current Rain</div>
                 <div className="text-sm font-bold text-slate-900">
-                  {currentRain ?? 0} {rainUnit}
+                  {currentRain ?? '--'} {rainUnit}
                 </div>
               </div>
               <div>
                 <div className="text-[11px] text-emerald-700">Precipitation</div>
                 <div className="text-sm font-bold text-slate-900">
-                  {currentPrecip ?? 0} {rainUnit}
+                  {currentPrecip ?? '--'} {rainUnit}
                 </div>
               </div>
               <div>
@@ -201,8 +333,168 @@ export default function FloodIntelligencePanel({
             </p>
           )}
 
+          {/* Live rainfall accumulation and forecast (real backend data) */}
+          {liveWeather && (
+            <div className="space-y-2.5">
+              <div className="rounded-xl border border-emerald-200 bg-emerald-50/40 p-3 space-y-2">
+                <div className="flex items-center justify-between gap-2 text-[11px]">
+                  <span className="font-semibold text-emerald-800">
+                    Live rainfall (Open-Meteo)
+                  </span>
+                  <span className="text-emerald-700">
+                    {liveWeather.source?.provider || 'Open-Meteo'}
+                    {liveWeather.updatedAt
+                      ? ` · ${new Date(liveWeather.updatedAt).toLocaleTimeString()}`
+                      : ''}
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <div className="text-[11px] text-emerald-700">Last 1 hour</div>
+                    <div className="text-sm font-bold text-slate-900">
+                      {liveWeather.rainfall?.last1hMm ?? '--'}{' '}
+                      {liveWeather.rainfall?.unit || 'mm'}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-[11px] text-emerald-700">Last 24 hours</div>
+                    <div className="text-sm font-bold text-slate-900">
+                      {liveWeather.rainfall?.last24hMm ?? '--'}{' '}
+                      {liveWeather.rainfall?.unit || 'mm'}
+                    </div>
+                  </div>
+                </div>
+
+                {liveWeather.rainfall?.observedAt && (
+                  <p className="text-[10px] leading-snug text-slate-500">
+                    Observed: {liveWeather.rainfall.observedAt}
+                    {liveWeather.rainfall?.basis
+                      ? ` — ${liveWeather.rainfall.basis}`
+                      : ''}
+                  </p>
+                )}
+              </div>
+
+              {weatherLoading && (
+                <p className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-[11px] text-slate-500">
+                  Loading 24-hour rainfall forecast...
+                </p>
+              )}
+
+              {!weatherLoading && weatherError && (
+                <p className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-[11px] text-slate-500">
+                  {weatherError}
+                </p>
+              )}
+
+              {!weatherLoading && !weatherError && liveWeather &&
+                (!Array.isArray(liveWeather.hourlyForecast) ||
+                  liveWeather.hourlyForecast.length === 0) && (
+                  <p className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-[11px] text-slate-500">
+                    24-hour rainfall forecast unavailable.
+                  </p>
+                )}
+
+              {Array.isArray(liveWeather.hourlyForecast) &&
+                liveWeather.hourlyForecast.length > 0 && (
+                  <div className="rounded-xl border border-slate-200 p-3">
+                    <div className="mb-2 flex items-center justify-between text-[11px]">
+                      <span className="font-semibold text-slate-700">
+                        24-hour rainfall forecast
+                      </span>
+                      <span className="text-slate-400">mm per hour</span>
+                    </div>
+                    <div className="flex h-24 items-end gap-0.5 overflow-x-auto pb-1">
+                      {(() => {
+                        const slice = liveWeather.hourlyForecast.slice(0, 24)
+                        const maxPrecip = slice.reduce(
+                          (max, entry) => {
+                            const value = Number(entry?.precipitationMm)
+                            const safe = Number.isFinite(value) ? value : 0
+                            return Math.max(max, safe)
+                          },
+                          0
+                        )
+                        return slice.map((entry, index) => {
+                          const raw = Number(entry?.precipitationMm)
+                          const precip = Number.isFinite(raw) ? raw : 0
+                          const height =
+                            maxPrecip > 0 ? Math.max(4, (precip / maxPrecip) * 100) : 4
+                          const color =
+                            precip >= 30
+                              ? '#dc2626'
+                              : precip >= 10
+                                ? '#f97316'
+                                : precip >= 2
+                                  ? '#f59e0b'
+                                  : '#10b981'
+                          return (
+                            <div
+                              key={entry.time || index}
+                              className="group relative flex-1 min-w-[6px]"
+                              title={`${formatHourlyTime(entry.time, liveWeather?.location)}: ${precip.toFixed(1)} mm${
+                                entry.probabilityPct != null
+                                  ? ` (${Math.round(entry.probabilityPct)}% chance)`
+                                  : ''
+                              }`}
+                            >
+                              <div
+                                className="w-full rounded-t-sm"
+                                style={{ height: `${height}%`, backgroundColor: color }}
+                              />
+                            </div>
+                          )
+                        })
+                      })()}
+                    </div>
+                    <div className="mt-1 flex justify-between text-[9px] text-slate-400">
+                      <span>
+                        {formatHourlyTime(
+                          liveWeather.hourlyForecast[0]?.time,
+                          liveWeather?.location
+                        )}
+                      </span>
+                      <span>
+                        {formatHourlyTime(
+                          liveWeather.hourlyForecast[
+                            Math.min(23, liveWeather.hourlyForecast.length - 1)
+                          ]?.time,
+                          liveWeather?.location
+                        )}
+                      </span>
+                    </div>
+                  </div>
+                )}
+
+              {Array.isArray(liveWeather.dailyForecast) &&
+                liveWeather.dailyForecast.length > 0 && (
+                  <div className="grid grid-cols-3 gap-2">
+                    {liveWeather.dailyForecast.slice(0, 3).map((day) => (
+                      <div
+                        key={day.date}
+                        className="rounded-xl border border-slate-200 p-2.5 text-center"
+                      >
+                        <div className="text-[10px] font-semibold text-slate-500">
+                          {day.date ? day.date.slice(5) : '--'}
+                        </div>
+                        <div className="mt-1 text-sm font-bold text-slate-900">
+                          {(Number(day.totalMm) || 0).toFixed(1)} mm
+                        </div>
+                        <div className="text-[10px] text-slate-500">
+                          {day.probabilityMaxPct != null
+                            ? `${Math.round(day.probabilityMaxPct)}% chance`
+                            : '—'}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+            </div>
+          )}
+
           {/* Sample rainfall & drainage metrics */}
-          {selectedZone && (
+          {showDemoData && (
             <div className="grid grid-cols-2 gap-2.5">
               <div className="rounded-xl border border-slate-200 p-3">
                 <div className="flex items-center justify-between text-[11px] text-slate-500">
@@ -240,7 +532,7 @@ export default function FloodIntelligencePanel({
         </section>
 
         {/* Flood-Risk Details */}
-        {selectedZone && (
+        {showDemoData && (
           <section className="space-y-2.5">
             <h4 className="flex items-center gap-1.5 text-xs font-bold tracking-wide text-slate-700 uppercase">
               <AlertTriangle className="h-4 w-4 text-orange-500" />
@@ -307,7 +599,7 @@ export default function FloodIntelligencePanel({
         <section className="space-y-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h4 className="text-xs font-bold tracking-wide text-slate-700 uppercase">
-              Mangaluru Sample Zones ({filteredZones.length})
+              Mangaluru Demo Zones ({filteredZones.length})
             </h4>
             <div className="flex flex-wrap gap-1">
               {['all', 'critical', 'high', 'moderate', 'low'].map((level) => (
@@ -347,7 +639,9 @@ export default function FloodIntelligencePanel({
                       {zone.name}
                     </div>
                     <div className="truncate text-[11px] text-slate-500">
-                      {zone.area} • {zone.rainfall.last1hMm} mm/hr
+                      {zone.area}
+                      {/* Sample metric: only while demo data actually applies here. */}
+                      {showDemoData && <> • {zone.rainfall.last1hMm} mm/hr</>}
                     </div>
                   </div>
                   <span

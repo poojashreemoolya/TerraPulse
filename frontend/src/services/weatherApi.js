@@ -58,6 +58,89 @@ export function formatCompassDirection(degrees) {
   return directions[index]
 }
 
+export function formatHourlyTime(value, location = null) {
+  if (value == null) return '--'
+  if (typeof value !== 'string') return String(value)
+
+  const hasOffset = /[zZ]|[+-]\d{2}:?\d{2}$/u.test(value)
+  if (hasOffset) {
+    try {
+      const date = new Date(value)
+      if (!Number.isNaN(date.getTime())) {
+        const timeZone = location?.timezone || location?.timeZone || null
+        if (timeZone) {
+          return new Intl.DateTimeFormat('en-GB', {
+            hour: '2-digit',
+            minute: '2-digit',
+            hour12: false,
+            timeZone,
+          }).format(date)
+        }
+        const offset = location?.utc_offset_seconds
+        if (typeof offset === 'number' && Number.isFinite(offset)) {
+          const local = new Date(date.getTime() + offset * 1000)
+          const hh = String(local.getUTCHours()).padStart(2, '0')
+          const mm = String(local.getUTCMinutes()).padStart(2, '0')
+          return `${hh}:${mm}`
+        }
+      }
+    } catch {
+      // Fall through to naive extraction.
+    }
+  }
+
+  const match = value.match(/T(\d{1,2}):(\d{2})/)
+  if (match) {
+    return `${match[1].padStart(2, '0')}:${match[2]}`
+  }
+  const match2 = value.match(/[ T](\d{1,2}):(\d{2})/)
+  if (match2) {
+    return `${match2[1].padStart(2, '0')}:${match2[2]}`
+  }
+  return value.length > 5 ? value.slice(0, 5) : value
+}
+
+export function normaliseWeatherPayload(payload) {
+  const rainfall = payload?.rainfall
+    ? {
+        last1hMm: payload.rainfall.last_1h_mm ?? null,
+        last24hMm: payload.rainfall.last_24h_mm ?? null,
+        unit: payload.rainfall.unit || payload?.units?.rain || 'mm',
+        observedAt: payload.rainfall.observed_at || null,
+        basis: payload.rainfall.basis || null,
+      }
+    : null
+
+  const hourlyForecast = Array.isArray(payload?.hourly_forecast)
+    ? payload.hourly_forecast.map((entry) => ({
+        time: entry?.time || null,
+        precipitationMm: entry?.precipitation_mm ?? null,
+        rainMm: entry?.rain_mm ?? null,
+        probabilityPct: entry?.precipitation_probability_pct ?? null,
+      }))
+    : []
+
+  const dailyForecast = Array.isArray(payload?.daily_forecast)
+    ? payload.daily_forecast.map((entry) => ({
+        date: entry?.date || null,
+        totalMm: entry?.precipitation_total_mm ?? null,
+        probabilityMaxPct: entry?.precipitation_probability_max_pct ?? null,
+      }))
+    : []
+
+  return {
+    success: true,
+    location: payload?.location || null,
+    current: payload?.current_weather || null,
+    units: payload?.units || null,
+    rainfall,
+    hourlyForecast,
+    dailyForecast,
+    source: payload?.source || null,
+    updatedAt: payload?.updated_at || null,
+  }
+}
+
 async function requestWeather(lat, lon, { signal } = {}) {
   const latitude = Number(lat)
   const longitude = Number(lon)
@@ -86,8 +169,8 @@ async function requestWeather(lat, lon, { signal } = {}) {
       throw networkError
     }
     throw new Error(
-      'Unable to reach the TerraPulse backend (/api/weather). Make sure the Flask server is running on port 5000.',
-      { cause: networkError },
+      'Weather service is unavailable. Make sure the Flask server is running on port 5000.',
+      { cause: networkError }
     )
   }
 
@@ -118,19 +201,10 @@ export async function fetchWeatherByCoords(lat, lon, { signal } = {}) {
   return requestWeather(lat, lon, { signal })
 }
 
-/**
- * Flood Intelligence compatibility wrapper: same request, but returns a result object
- * instead of throwing, so callers can render an inline error and keep sample data.
- */
 export async function fetchLiveWeather(lat, lon, signal) {
   try {
     const payload = await requestWeather(lat, lon, { signal })
-    return {
-      success: true,
-      location: payload.location,
-      current: payload.current_weather,
-      units: payload.units,
-    }
+    return normaliseWeatherPayload(payload)
   } catch (error) {
     if (error?.name === 'AbortError') {
       return { success: false, aborted: true }

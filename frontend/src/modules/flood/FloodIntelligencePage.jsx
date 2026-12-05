@@ -1,3 +1,4 @@
+
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { MapPin } from 'lucide-react'
 import FloodMap from '../../components/map/FloodMap'
@@ -5,37 +6,100 @@ import FloodIntelligencePanel from '../../components/flood/FloodIntelligencePane
 import {
   DEFAULT_MAP_CENTER,
   DEFAULT_MAP_LAYERS,
+  DEMO_DATASET,
   SAMPLE_FLOOD_ZONES,
 } from '../../data/floodSampleData'
 import { fetchLiveWeather } from '../../services/weatherApi'
 import { fetchMangaluruWaterBodies } from '../../services/waterBodiesApi'
+import { fetchNearestCoverage } from '../../services/geoApi'
+import { findNearestZone } from '../../utils/geo'
 
-function findNearestZone(lat, lng, zones) {
-  if (!zones.length) return null
-  let nearest = zones[0]
-  let minDistSq = (zones[0].lat - lat) ** 2 + (zones[0].lng - lng) ** 2
+const DEMO_ZONES_BY_DATASET = {
+  [DEMO_DATASET.id]: SAMPLE_FLOOD_ZONES,
+}
 
-  for (let i = 1; i < zones.length; i += 1) {
-    const distSq = (zones[i].lat - lat) ** 2 + (zones[i].lng - lng) ** 2
-    if (distSq < minDistSq) {
-      minDistSq = distSq
-      nearest = zones[i]
+const IDLE_COVERAGE = {
+  status: 'idle',
+  level: null,
+  inBoundingBox: null,
+  nearestLocation: null,
+  nearestDistrict: null,
+  demo: {
+    applicable: false,
+    datasetId: null,
+  },
+}
+
+function toCoverageState(payload) {
+  const geographic = payload.geographic || {}
+  const monitoring = payload.monitoring || {}
+  const demo = payload.demo || {}
+  const nearest = monitoring.nearestLocation
+
+  return {
+    status: 'ready',
+    level: monitoring.level || 'none',
+    inBoundingBox: geographic.inBoundingBox ?? null,
+    nearestLocation: nearest
+      ? {
+          name: nearest.name,
+          stateCode: nearest.stateCode,
+          level: nearest.level,
+          distanceKm: nearest.distanceKm,
+        }
+      : null,
+    nearestDistrict: geographic.nearestRegisteredDistrict || null,
+    demo: {
+      applicable: demo.applicable === true,
+      datasetId: demo.datasetId ?? null,
+    },
+  }
+}
+
+function resolveCoverage(result, candidateZone) {
+  if (!result.success) {
+    return {
+      coverage: {
+        ...IDLE_COVERAGE,
+        status: 'unavailable',
+      },
+      zone: null,
     }
   }
-  return nearest
+
+  const next = toCoverageState(result)
+  const knownDataset = Boolean(
+    DEMO_ZONES_BY_DATASET[next.demo.datasetId]
+  )
+
+  return {
+    coverage: next,
+    zone:
+      next.demo.applicable && knownDataset
+        ? candidateZone
+        : null,
+  }
 }
 
 export default function FloodIntelligencePage() {
-  const [selectedZone, setSelectedZone] = useState(SAMPLE_FLOOD_ZONES[0])
+  const [selectedZone, setSelectedZone] = useState(null)
   const [inspectedPoint, setInspectedPoint] = useState(null)
   const [userLocation, setUserLocation] = useState(null)
   const [focusTarget, setFocusTarget] = useState(null)
   const [layers, setLayers] = useState(DEFAULT_MAP_LAYERS)
 
+  const [coverage, setCoverage] = useState({
+    ...IDLE_COVERAGE,
+    status: 'loading',
+  })
+  const coverageAbortRef = useRef(null)
+  const coverageRequestIdRef = useRef(0)
+
   const [liveWeather, setLiveWeather] = useState(null)
   const [weatherLoading, setWeatherLoading] = useState(true)
   const [weatherError, setWeatherError] = useState(null)
   const weatherAbortRef = useRef(null)
+  const weatherRequestIdRef = useRef(0)
 
   const [waterBodies, setWaterBodies] = useState([])
   const [waterBodiesState, setWaterBodiesState] = useState({
@@ -47,84 +111,180 @@ export default function FloodIntelligencePage() {
   })
   const waterBodiesAbortRef = useRef(null)
 
+  // Check backend coverage before displaying any sample flood-risk data.
+  const applyCoverage = useCallback(async (lat, lng, candidateZone = null) => {
+    coverageAbortRef.current?.abort()
+
+    const controller = new AbortController()
+    coverageAbortRef.current = controller
+    const requestId = ++coverageRequestIdRef.current
+
+    setCoverage((prev) =>
+      prev?.status === 'ready'
+        ? prev
+        : { ...IDLE_COVERAGE, status: 'loading' }
+    )
+
+    const result = await fetchNearestCoverage(
+      lat,
+      lng,
+      controller.signal
+    )
+
+    if (
+      controller.signal.aborted ||
+      result?.aborted ||
+      requestId !== coverageRequestIdRef.current
+    ) {
+      return
+    }
+
+    const resolved = resolveCoverage(result, candidateZone)
+
+    setCoverage(resolved.coverage)
+    setSelectedZone(resolved.zone)
+  }, [])
+
+  // Load live weather for the currently selected map location.
   const loadWeather = useCallback(async (lat, lng) => {
     weatherAbortRef.current?.abort()
+
     const controller = new AbortController()
     weatherAbortRef.current = controller
+    const requestId = ++weatherRequestIdRef.current
 
+    setLiveWeather(null)
     setWeatherLoading(true)
     setWeatherError(null)
 
-    const result = await fetchLiveWeather(lat, lng, controller.signal)
-    if (result.aborted) return
+    const result = await fetchLiveWeather(
+      lat,
+      lng,
+      controller.signal
+    )
+
+    if (
+      controller.signal.aborted ||
+      result?.aborted ||
+      requestId !== weatherRequestIdRef.current
+    ) {
+      return
+    }
 
     setWeatherLoading(false)
-    if (result.success) {
+
+    if (result?.success) {
       setLiveWeather(result)
       setWeatherError(null)
     } else {
       setLiveWeather(null)
-      setWeatherError(result.error)
+      setWeatherError(
+        result?.error || 'Unable to load live weather data.'
+      )
     }
   }, [])
 
-  const loadWaterBodies = useCallback(async ({ forceRefresh = false } = {}) => {
-    waterBodiesAbortRef.current?.abort()
-    const controller = new AbortController()
-    waterBodiesAbortRef.current = controller
+  // Load OpenStreetMap water-body data when requested.
+  const loadWaterBodies = useCallback(
+    async ({ forceRefresh = false } = {}) => {
+      waterBodiesAbortRef.current?.abort()
 
-    setWaterBodiesState((prev) => ({
-      ...prev,
-      loading: true,
-      error: null,
-    }))
+      const controller = new AbortController()
+      waterBodiesAbortRef.current = controller
 
-    const result = await fetchMangaluruWaterBodies({
-      signal: controller.signal,
-      forceRefresh,
-    })
-    if (result.aborted) return
-
-    if (result.success) {
-      setWaterBodies(result.features)
-      setWaterBodiesState({
-        loading: false,
-        error: null,
-        fromCache: Boolean(result.fromCache),
-        loaded: true,
-        count: result.features.length,
-      })
-    } else {
       setWaterBodiesState((prev) => ({
         ...prev,
-        loading: false,
-        error: result.error || 'Failed to load water bodies.',
+        loading: true,
+        error: null,
       }))
-    }
-  }, [])
 
+      const result = await fetchMangaluruWaterBodies({
+        signal: controller.signal,
+        forceRefresh,
+      })
+
+      if (controller.signal.aborted || result.aborted) return
+
+      if (result.success) {
+        setWaterBodies(result.features)
+        setWaterBodiesState({
+          loading: false,
+          error: null,
+          fromCache: Boolean(result.fromCache),
+          loaded: true,
+          count: result.features.length,
+        })
+      } else {
+        setWaterBodiesState((prev) => ({
+          ...prev,
+          loading: false,
+          error: result.error || 'Failed to load water bodies.',
+        }))
+      }
+    },
+    []
+  )
+
+  // Initial coverage and weather checks for the default Mangaluru map point.
   useEffect(() => {
-    const controller = new AbortController()
-    weatherAbortRef.current = controller
+    const origin = SAMPLE_FLOOD_ZONES[0]
+
+    const weatherController = new AbortController()
+    const coverageController = new AbortController()
+    weatherAbortRef.current = weatherController
+    coverageAbortRef.current = coverageController
+
+    let cancelled = false
 
     fetchLiveWeather(
-      SAMPLE_FLOOD_ZONES[0].lat,
-      SAMPLE_FLOOD_ZONES[0].lng,
-      controller.signal
+      origin.lat,
+      origin.lng,
+      weatherController.signal
     ).then((result) => {
-      if (result.aborted) return
+      if (
+        cancelled ||
+        weatherController.signal.aborted ||
+        result?.aborted
+      ) {
+        return
+      }
+
       setWeatherLoading(false)
-      if (result.success) {
+
+      if (result?.success) {
         setLiveWeather(result)
         setWeatherError(null)
       } else {
         setLiveWeather(null)
-        setWeatherError(result.error)
+        setWeatherError(
+          result?.error || 'Unable to load live weather data.'
+        )
       }
     })
 
+    fetchNearestCoverage(
+      origin.lat,
+      origin.lng,
+      coverageController.signal
+    ).then((result) => {
+      if (
+        cancelled ||
+        coverageController.signal.aborted ||
+        result?.aborted
+      ) {
+        return
+      }
+
+      const resolved = resolveCoverage(result, origin)
+
+      setCoverage(resolved.coverage)
+      setSelectedZone(resolved.zone)
+    })
+
     return () => {
-      controller.abort()
+      cancelled = true
+      weatherController.abort()
+      coverageController.abort()
       waterBodiesAbortRef.current?.abort()
     }
   }, [])
@@ -152,7 +312,12 @@ export default function FloodIntelligencePage() {
         }
       }
     },
-    [layers, loadWaterBodies, waterBodiesState.loaded, waterBodiesState.loading]
+    [
+      layers,
+      loadWaterBodies,
+      waterBodiesState.loaded,
+      waterBodiesState.loading,
+    ]
   )
 
   const handleRetryWaterBodies = useCallback(() => {
@@ -162,53 +327,80 @@ export default function FloodIntelligencePage() {
   const handleSelectZone = useCallback(
     (zone) => {
       setInspectedPoint(null)
-      setSelectedZone(zone)
-      setFocusTarget({ lat: zone.lat, lng: zone.lng, zoom: 14 })
+      setFocusTarget({
+        lat: zone.lat,
+        lng: zone.lng,
+        zoom: 14,
+      })
+
       loadWeather(zone.lat, zone.lng)
+      applyCoverage(zone.lat, zone.lng, zone)
     },
-    [loadWeather]
+    [applyCoverage, loadWeather]
   )
 
   const handleInspectPoint = useCallback(
     (coords) => {
-      const nearest = findNearestZone(coords.lat, coords.lng, SAMPLE_FLOOD_ZONES)
-      if (nearest) setSelectedZone(nearest)
+      const nearest = findNearestZone(
+        coords.lat,
+        coords.lng,
+        SAMPLE_FLOOD_ZONES
+      )
+
       setInspectedPoint({
         lat: coords.lat,
         lng: coords.lng,
         label: 'Selected Map Point',
         source: 'map-click',
       })
+
       loadWeather(coords.lat, coords.lng)
+      applyCoverage(coords.lat, coords.lng, nearest?.zone || null)
     },
-    [loadWeather]
+    [applyCoverage, loadWeather]
   )
 
   const handleUserLocated = useCallback(
     (location) => {
       setUserLocation(location)
+
       const nearest = findNearestZone(
         location.lat,
         location.lng,
         SAMPLE_FLOOD_ZONES
       )
-      if (nearest) setSelectedZone(nearest)
+
       setInspectedPoint({
         lat: location.lat,
         lng: location.lng,
         label: 'Your Geolocation',
         source: 'geolocation',
       })
+
       loadWeather(location.lat, location.lng)
+      applyCoverage(
+        location.lat,
+        location.lng,
+        nearest?.zone || null
+      )
     },
-    [loadWeather]
+    [applyCoverage, loadWeather]
   )
 
   const handleResetView = useCallback(() => {
+    const origin = SAMPLE_FLOOD_ZONES[0]
+
     setInspectedPoint(null)
-    setSelectedZone(SAMPLE_FLOOD_ZONES[0])
-    loadWeather(SAMPLE_FLOOD_ZONES[0].lat, SAMPLE_FLOOD_ZONES[0].lng)
-  }, [loadWeather])
+    setUserLocation(null)
+    setFocusTarget({
+      lat: origin.lat,
+      lng: origin.lng,
+      zoom: 14,
+    })
+
+    loadWeather(origin.lat, origin.lng)
+    applyCoverage(origin.lat, origin.lng, origin)
+  }, [applyCoverage, loadWeather])
 
   return (
     <div className="flex min-h-0 w-full flex-1 flex-col gap-4 lg:overflow-hidden">
@@ -227,12 +419,12 @@ export default function FloodIntelligencePage() {
 
         <span className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700">
           <MapPin className="h-3.5 w-3.5 text-sky-600" />
-          {DEFAULT_MAP_CENTER.name} ({DEFAULT_MAP_CENTER.lat.toFixed(4)},{' '}
+          {DEFAULT_MAP_CENTER.name} (
+          {DEFAULT_MAP_CENTER.lat.toFixed(4)},{' '}
           {DEFAULT_MAP_CENTER.lng.toFixed(4)})
         </span>
       </div>
 
-      {/* Responsive workspace: Map + Flood Intelligence Panel */}
       <div className="flex w-full flex-1 flex-col gap-4 lg:min-h-0 lg:flex-row">
         <section
           aria-label="Interactive Flood Risk Map"
@@ -240,6 +432,7 @@ export default function FloodIntelligencePage() {
         >
           <FloodMap
             zones={SAMPLE_FLOOD_ZONES}
+            liveWeather={liveWeather}
             waterBodies={waterBodies}
             waterBodiesState={waterBodiesState}
             onRetryWaterBodies={handleRetryWaterBodies}
@@ -264,6 +457,8 @@ export default function FloodIntelligencePage() {
             zones={SAMPLE_FLOOD_ZONES}
             selectedZone={selectedZone}
             inspectedPoint={inspectedPoint}
+            coverage={coverage}
+            demoDataset={DEMO_DATASET}
             liveWeather={liveWeather}
             weatherLoading={weatherLoading}
             weatherError={weatherError}

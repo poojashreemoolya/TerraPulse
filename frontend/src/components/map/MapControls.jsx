@@ -34,6 +34,11 @@ const LAYER_ITEMS = [
     hint: 'Rivers, coastline & lakes',
   },
   {
+    key: 'rainfall',
+    label: 'Rainfall Forecast',
+    hint: 'Live Open-Meteo precipitation',
+  },
+  {
     key: 'userLocation',
     label: 'My Location Pin',
     hint: 'Browser GPS marker',

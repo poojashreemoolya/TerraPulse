@@ -29,12 +29,36 @@ function ReportForm({ onReportSubmitted }) {
   const [isLocating, setIsLocating] = useState(false)
   const [error, setError] = useState('')
   const [successMessage, setSuccessMessage] = useState('')
+  const [photoPreview, setPhotoPreview] = useState('')
 
   function handleChange(event) {
     const { name, value } = event.target
     setFormData((prev) => ({ ...prev, [name]: value }))
     if (error) setError('')
     if (successMessage) setSuccessMessage('')
+  }
+
+  function handlePhotoChange(event) {
+    const file = event.target.files && event.target.files[0]
+    if (!file) return
+    if (!file.type.startsWith('image/')) {
+      setError('Please choose an image file.')
+      return
+    }
+    const reader = new FileReader()
+    reader.onload = () => {
+      const result = typeof reader.result === 'string' ? reader.result : ''
+      setFormData((prev) => ({ ...prev, photo_url: result }))
+      setPhotoPreview(result)
+      if (error) setError('')
+    }
+    reader.onerror = () => setError('Could not read the selected photo.')
+    reader.readAsDataURL(file)
+  }
+
+  function handleRemovePhoto() {
+    setFormData((prev) => ({ ...prev, photo_url: '' }))
+    setPhotoPreview('')
   }
 
   function handleUseCurrentLocation() {
@@ -102,6 +126,7 @@ function ReportForm({ onReportSubmitted }) {
       })
 
       setFormData(INITIAL_FORM)
+      setPhotoPreview('')
       setSuccessMessage('Report submitted and saved to the community feed.')
       if (onReportSubmitted) {
         onReportSubmitted(createdReport)
@@ -261,19 +286,54 @@ function ReportForm({ onReportSubmitted }) {
 
         <div>
           <label
+            htmlFor="photo_file"
+            className="mb-1.5 block text-sm font-medium text-slate-700"
+          >
+            Photo <span className="font-normal text-slate-400">(optional, from camera or gallery)</span>
+          </label>
+          <input
+            id="photo_file"
+            name="photo_file"
+            type="file"
+            accept="image/*"
+            capture="environment"
+            onChange={handlePhotoChange}
+            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 file:mr-3 file:rounded-md file:border-0 file:bg-teal-50 file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-teal-700 hover:file:bg-teal-100 focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/20"
+          />
+          {photoPreview && (
+            <div className="mt-3 space-y-2">
+              <img
+                src={photoPreview}
+                alt="Selected report photo preview"
+                className="max-h-48 w-full rounded-lg border border-slate-200 object-contain"
+              />
+              <button
+                type="button"
+                onClick={handleRemovePhoto}
+                className="text-xs font-medium text-rose-700 hover:text-rose-800"
+              >
+                Remove photo
+              </button>
+            </div>
+          )}
+        </div>
+
+        <div>
+          <label
             htmlFor="photo_url"
             className="mb-1.5 block text-sm font-medium text-slate-700"
           >
-            Photo URL <span className="font-normal text-slate-400">(optional)</span>
+            Photo URL <span className="font-normal text-slate-400">(optional, if not uploading a file)</span>
           </label>
           <input
             id="photo_url"
             name="photo_url"
             type="url"
             placeholder="https://example.com/photo.jpg"
-            value={formData.photo_url}
+            value={formData.photo_url.startsWith('data:') ? '' : formData.photo_url}
             onChange={handleChange}
-            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/20"
+            disabled={Boolean(photoPreview)}
+            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/20 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-400"
           />
         </div>
 

@@ -12,6 +12,7 @@ import { AirQualityPage } from './modules/air-quality/AirQualityPage'
 import FloodIntelligencePage from './modules/flood/FloodIntelligencePage'
 import DashboardPage from './pages/DashboardPage'
 import CommunityReportsPage from './pages/CommunityReportsPage'
+import LandingPage from './pages/LandingPage'
 
 const MODULES = [
   {
@@ -52,26 +53,35 @@ const MODULES = [
 ]
 
 function App() {
-  const [activeModule, setActiveModule] = useState('heat')
+  const [activeModule, setActiveModule] = useState('home')
   const [dashboardRefreshKey, setDashboardRefreshKey] = useState(0)
 
+  if (activeModule === 'home') {
+    return <LandingPage onNavigate={setActiveModule} />
+  }
+
   return (
-    <div className="flex h-screen flex-col overflow-hidden bg-slate-50 text-slate-900">
-      <header className="border-b border-slate-200 bg-white/95 backdrop-blur-xs">
+    <div className="flex h-screen flex-col overflow-hidden bg-background text-foreground">
+      <header className="sticky top-0 z-[1000] border-b border-border bg-surface/90 backdrop-blur">
         <div className="mx-auto flex max-w-[1600px] flex-wrap items-center justify-between gap-3 px-4 py-3.5 sm:px-6">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-600 text-white shadow-xs">
+          <button
+            type="button"
+            onClick={() => setActiveModule('home')}
+            aria-label="Go to TerraPulse home"
+            className="flex items-center gap-2.5 rounded-xl text-left transition hover:opacity-80"
+          >
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-sm shadow-primary/30">
               <Leaf className="h-5 w-5" />
             </div>
             <div>
-              <span className="block text-base font-extrabold tracking-tight text-slate-900">
+              <span className="block text-base font-extrabold tracking-tight text-foreground">
                 TerraPulse
               </span>
-              <span className="block text-xs text-slate-500">
+              <span className="block text-xs text-muted-foreground">
                 Hyperlocal Climate Intelligence
               </span>
             </div>
-          </div>
+          </button>
 
           <nav
             aria-label="Climate modules"
@@ -141,7 +151,7 @@ function App() {
         </main>
       )}
 
-      <footer className="border-t border-slate-200 bg-white">
+      <footer className="border-t border-border bg-surface">
         <div className="mx-auto flex max-w-[1600px] flex-col gap-1 px-4 py-3 text-xs text-slate-500 sm:flex-row sm:items-center sm:justify-between sm:px-6">
           <span>TerraPulse — Hyperlocal Climate Intelligence</span>
           <span>Live weather source: Open-Meteo via TerraPulse Flask API</span>
