@@ -1,7 +1,11 @@
+
+import { apiUrl } from './apiBase'
+
 async function requestJson(url, options = {}) {
   let response
+
   try {
-    response = await fetch(url, options)
+    response = await fetch(apiUrl(url), options)
   } catch {
     throw new Error(
       'Unable to reach the backend server. Make sure Flask is running on port 5000.',
@@ -9,6 +13,7 @@ async function requestJson(url, options = {}) {
   }
 
   let data
+
   try {
     data = await response.json()
   } catch {
@@ -27,15 +32,18 @@ async function requestJson(url, options = {}) {
 
 export async function fetchReports({ reportType = '', severity = '' } = {}) {
   const params = new URLSearchParams()
+
   if (reportType) {
     params.set('report_type', reportType)
   }
+
   if (severity) {
     params.set('severity', severity)
   }
 
   const query = params.toString()
   const url = query ? `/api/reports?${query}` : '/api/reports'
+
   const data = await requestJson(url)
   return data.reports || []
 }
@@ -48,6 +56,7 @@ export async function submitReport(reportData) {
     },
     body: JSON.stringify(reportData),
   })
+
   return data.report
 }
 

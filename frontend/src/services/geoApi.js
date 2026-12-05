@@ -1,3 +1,4 @@
+import { apiUrl } from './apiBase'
 /**
  * Client helper for the TerraPulse geography backend (/api/geo/*).
  * Uses the Vite dev proxy configured in vite.config.js.
@@ -9,7 +10,7 @@ export async function fetchNearestCoverage(lat, lon, signal) {
       lon: String(lon),
     })
 
-    const response = await fetch(`/api/geo/nearest?${params.toString()}`, { signal })
+    const response = await fetch(apiUrl(`/api/geo/nearest?${params.toString()}`), { signal })
     if (!response.ok) {
       return {
         success: false,

@@ -1,3 +1,6 @@
+
+import { apiUrl } from './apiBase'
+
 /**
  * Client for TerraPulse's Flask weather API (`/api/weather` and `/api/health`).
  * Consumes real Open-Meteo data returned by the shared backend without inventing readings.
@@ -41,10 +44,13 @@ export function describeWeatherCode(code) {
   if (typeof code !== 'number' || !Number.isFinite(code)) {
     return { label: 'Unavailable', category: 'unknown', code: null }
   }
+
   const match = WMO_WEATHER_CODES[code]
+
   if (match) {
     return { ...match, code }
   }
+
   return { label: `Weather code ${code}`, category: 'unknown', code }
 }
 
@@ -52,9 +58,11 @@ export function formatCompassDirection(degrees) {
   if (typeof degrees !== 'number' || !Number.isFinite(degrees)) {
     return null
   }
+
   const directions = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW']
   const normalized = ((degrees % 360) + 360) % 360
   const index = Math.round(normalized / 45) % 8
+
   return directions[index]
 }
 
@@ -63,11 +71,14 @@ export function formatHourlyTime(value, location = null) {
   if (typeof value !== 'string') return String(value)
 
   const hasOffset = /[zZ]|[+-]\d{2}:?\d{2}$/u.test(value)
+
   if (hasOffset) {
     try {
       const date = new Date(value)
+
       if (!Number.isNaN(date.getTime())) {
         const timeZone = location?.timezone || location?.timeZone || null
+
         if (timeZone) {
           return new Intl.DateTimeFormat('en-GB', {
             hour: '2-digit',
@@ -76,11 +87,14 @@ export function formatHourlyTime(value, location = null) {
             timeZone,
           }).format(date)
         }
+
         const offset = location?.utc_offset_seconds
+
         if (typeof offset === 'number' && Number.isFinite(offset)) {
           const local = new Date(date.getTime() + offset * 1000)
           const hh = String(local.getUTCHours()).padStart(2, '0')
           const mm = String(local.getUTCMinutes()).padStart(2, '0')
+
           return `${hh}:${mm}`
         }
       }
@@ -90,13 +104,17 @@ export function formatHourlyTime(value, location = null) {
   }
 
   const match = value.match(/T(\d{1,2}):(\d{2})/)
+
   if (match) {
     return `${match[1].padStart(2, '0')}:${match[2]}`
   }
+
   const match2 = value.match(/[ T](\d{1,2}):(\d{2})/)
+
   if (match2) {
     return `${match2[1].padStart(2, '0')}:${match2[2]}`
   }
+
   return value.length > 5 ? value.slice(0, 5) : value
 }
 
@@ -148,6 +166,7 @@ async function requestWeather(lat, lon, { signal } = {}) {
   if (!Number.isFinite(latitude) || latitude < -90 || latitude > 90) {
     throw new Error('Latitude must be a number between -90 and 90.')
   }
+
   if (!Number.isFinite(longitude) || longitude < -180 || longitude > 180) {
     throw new Error('Longitude must be a number between -180 and 180.')
   }
@@ -158,8 +177,9 @@ async function requestWeather(lat, lon, { signal } = {}) {
   })
 
   let response
+
   try {
-    response = await fetch(`/api/weather?${query.toString()}`, {
+    response = await fetch(apiUrl(`/api/weather?${query.toString()}`), {
       method: 'GET',
       headers: { Accept: 'application/json' },
       signal,
@@ -168,6 +188,7 @@ async function requestWeather(lat, lon, { signal } = {}) {
     if (networkError?.name === 'AbortError') {
       throw networkError
     }
+
     throw new Error(
       'Weather service is unavailable. Make sure the Flask server is running on port 5000.',
       { cause: networkError }
@@ -175,18 +196,23 @@ async function requestWeather(lat, lon, { signal } = {}) {
   }
 
   let payload
+
   try {
     payload = await response.json()
   } catch (parseError) {
-    throw new Error(`Weather API returned an unreadable response (HTTP ${response.status}).`, {
-      cause: parseError,
-    })
+    throw new Error(
+      `Weather API returned an unreadable response (HTTP ${response.status}).`,
+      { cause: parseError }
+    )
   }
 
   if (!response.ok || !payload?.success) {
-    const serverMessage = payload?.error || `Request failed with status ${response.status}.`
+    const serverMessage =
+      payload?.error || `Request failed with status ${response.status}.`
+
     const error = new Error(serverMessage)
     error.status = response.status
+
     throw error
   }
 
@@ -209,6 +235,7 @@ export async function fetchLiveWeather(lat, lon, signal) {
     if (error?.name === 'AbortError') {
       return { success: false, aborted: true }
     }
+
     return {
       success: false,
       error: error?.message || 'Unable to load live weather data.',
@@ -217,13 +244,15 @@ export async function fetchLiveWeather(lat, lon, signal) {
 }
 
 export async function fetchBackendHealth({ signal } = {}) {
-  const response = await fetch('/api/health', {
+  const response = await fetch(apiUrl('/api/health'), {
     method: 'GET',
     headers: { Accept: 'application/json' },
     signal,
   })
+
   if (!response.ok) {
     throw new Error(`Health check failed (HTTP ${response.status}).`)
   }
+
   return response.json()
 }
